@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECG Klimabilanz 2025 v5 – Erfassungs- und Berechnungstool</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    /* EASY-CERT Group Corporate Design
+       Markenfarben aus offiziellem ECG-Logo:
+         Primär  #01A747  Bio-Leaf-Grün
+         Sekundär #1D1D1B  Anthrazit (Sidebar/Text)
+       Akzent: warmer Goldton für KPI-Highlights */
+    --primary:        #01A747;
+    --primary-dark:   #007D34;
+    --primary-darker: #005A24;
+    --primary-light:  #E2F6EA;
+    --primary-soft:   #F0FAF4;
+    --accent:         #C99A3B;
+    --accent-dark:    #A87E25;
+    --accent-light:   #FBF3E0;
+    --danger:         #B83333;
+    --bg:             #F5F6F2;
+    --card:           #FFFFFF;
+    --border:         #DCE3DE;
+    --text:           #1D1D1B;
+    --muted:          #6B7569;
+    --input-bg:       #FBFCF8;
+    --calc-bg:        #EFF3EE;
+    --sidebar-bg:     #1D1D1B;
+    --sidebar-bg-hover:#2B2B28;
+    --sidebar-text:   #D0D2C8;
+    --sidebar-text-muted:#888A7E;
+    --shadow:         0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md:      0 2px 6px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); font-size: 14px; }
+  .app { display: flex; min-height: 100vh; }
+  /* Sidebar */
+  aside {
+    width: 248px; background: var(--sidebar-bg); color: var(--sidebar-text); padding: 0;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    display: flex; flex-direction: column;
+    border-right: 4px solid var(--primary);
+  }
+  aside .brand {
+    padding: 16px 14px 14px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  }
+  aside .brand-logo {
+    height: 56px; width: 100%; max-width: 200px; border-radius: 8px; background: #fff; padding: 8px 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  aside .brand-logo img { max-width: 100%; max-height: 40px; display: block; }
+  aside .brand-logo .brand-mark {
+    font-weight: 800; font-size: 18px; color: var(--primary); letter-spacing: -0.5px;
+  }
+  aside .brand-text h1 { font-size: 14px; margin: 0; color: white; letter-spacing: 0.2px; font-weight: 600; }
+  aside .brand-text .sub { font-size: 10.5px; color: var(--sidebar-text-muted); margin-top: 2px; }
+  aside nav { flex: 1; padding: 10px 0; }
+  aside nav a {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 18px; color: var(--sidebar-text); text-decoration: none;
+    font-size: 13px; cursor: pointer; border-left: 3px solid transparent;
+    transition: background 0.12s;
+  }
+  aside nav a:hover { background: var(--sidebar-bg-hover); color: white; }
+  aside nav a.active { background: var(--sidebar-bg-hover); color: white; border-left-color: var(--primary); font-weight: 500; }
+  aside nav .group-title { font-size: 10px; color: var(--sidebar-text-muted); text-transform: uppercase; letter-spacing: 1.2px; padding: 14px 18px 4px; font-weight: 600; }
+  aside .footer { padding: 14px 18px; font-size: 11px; color: var(--sidebar-text-muted); border-top: 1px solid rgba(255,255,255,0.08); }
+  /* Main */
+  main { flex: 1; padding: 22px 32px 80px; max-width: 1400px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 16px; flex-wrap: wrap; }
+  .topbar h2 { margin: 0; font-size: 22px; font-weight: 600; }
+  .topbar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, .btn {
+    background: white; color: var(--text); border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    transition: all 0.15s; font-family: inherit;
+  }
+  button:hover { border-color: var(--primary); color: var(--primary); }
+  button.primary { background: var(--primary); color: white; border-color: var(--primary); }
+  button.primary:hover { background: var(--primary-dark); color: white; }
+  button.danger { color: var(--danger); border-color: #F5C9C9; }
+  button.danger:hover { background: var(--danger); color: white; border-color: var(--danger); }
+  button.sm { padding: 4px 9px; font-size: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .card .hint { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; line-height: 1.45; }
+  /* KPI cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; color: var(--text); }
+  .kpi .value small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .kpi.accent { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: white; border-color: var(--primary-dark); }
+  .kpi.accent .label { color: rgba(255,255,255,0.85); }
+  .kpi.accent .value { color: white; }
+  .kpi.accent .value small { color: rgba(255,255,255,0.75); }
+  .kpi.gold { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); color: white; border-color: var(--accent-dark); }
+  .kpi.gold .label { color: rgba(255,255,255,0.85); }
+  .kpi.gold .value { color: white; }
+  .kpi.gold .value small { color: rgba(255,255,255,0.75); }
+  /* Logo elements */
+  .firma-logo { width: 22px; height: 22px; border-radius: 4px; object-fit: contain; background: white; padding: 2px; border: 1px solid var(--border); vertical-align: middle; flex-shrink: 0; }
+  .firma-logo.lg { width: 32px; height: 32px; padding: 3px; }
+  /* Querformat-Logos (z.B. ECG-SVG) brauchen mehr Breite */
+  .firma-logo.wide { width: 56px; height: 22px; }
+  .firma-logo.wide.lg { width: 76px; height: 32px; padding: 4px; }
+  .firma-logo-fallback {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 4px; background: var(--primary-light);
+    color: var(--primary-dark); font-weight: 700; font-size: 9.5px; letter-spacing: 0.3px;
+    border: 1px solid var(--border); flex-shrink: 0; vertical-align: middle;
+  }
+  .firma-logo-fallback.lg { width: 32px; height: 32px; font-size: 12px; }
+  .firma-cell { display: inline-flex; align-items: center; gap: 8px; }
+  .firma-cell .firma-name { line-height: 1.2; }
+  /* Print header */
+  .print-header { display: none; }
+  @media print {
+    .print-header { display: flex !important; align-items: center; gap: 14px; border-bottom: 2px solid var(--primary); padding-bottom: 10px; margin-bottom: 16px; }
+    .print-header .print-logo { width: 48px; height: 48px; }
+    .print-header h1 { font-size: 18px; margin: 0; color: var(--primary-dark); }
+    .print-header .meta { color: var(--muted); font-size: 11px; }
+  }
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 8px; font-weight: 600; background: #FAFBFC; border-bottom: 2px solid var(--border); font-size: 12px; color: #4A5560; vertical-align: bottom; }
+  td { padding: 6px 8px; border-bottom: 1px solid #EEF0F2; vertical-align: middle; }
+  tr:hover td { background: #FCFCFD; }
+  td input, td select { width: 100%; border: 1px solid transparent; padding: 6px 8px; border-radius: 4px; background: var(--input-bg); font-family: inherit; font-size: 13px; }
+  td input:hover, td select:hover { border-color: var(--border); }
+  td input:focus, td select:focus { outline: none; border-color: var(--primary); background: white; box-shadow: 0 0 0 2px var(--primary-light); }
+  td.calc { background: var(--calc-bg); color: var(--text); font-variant-numeric: tabular-nums; text-align: right; padding-right: 14px; font-weight: 500; }
+  td.num input { text-align: right; font-variant-numeric: tabular-nums; }
+  td.actions { width: 1%; white-space: nowrap; text-align: center; }
+  tfoot td { font-weight: 600; background: #F1F4F2; color: var(--primary-dark); border-top: 2px solid var(--primary); }
+  .table-wrap { overflow-x: auto; }
+  .add-row { margin-top: 12px; }
+  /* Form rows */
+  .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  label.field { display: block; font-size: 12px; font-weight: 600; color: #4A5560; margin-bottom: 4px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: inherit; font-size: 13px; background: var(--input-bg);
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); background: white; box-shadow: 0 0 0 2px var(--primary-light); }
+  /* Tabs in result */
+  .pills { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+  .pill { padding: 5px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 100px; font-size: 12px; cursor: pointer; }
+  .pill.active { background: var(--primary); color: white; border-color: var(--primary); }
+  /* Charts */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); }
+  .chart-box h4 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  .chart-box canvas { max-height: 280px; }
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 600; }
+  .badge.scope1 { background: #FDE9E9; color: #9A2A2A; }
+  .badge.scope2 { background: #FDF1DA; color: #8A6017; }
+  .badge.scope3 { background: #E0EBFA; color: #1C4E89; }
+  .badge.green { background: #DFF1E6; color: #1F5A40; }
+  /* Print */
+  @media print {
+    aside, .topbar .actions, .add-row, .delete-btn { display: none !important; }
+    main { padding: 0; max-width: 100%; }
+    .card, .kpi, .chart-box { break-inside: avoid; box-shadow: none; }
+  }
+  /* Banner */
+  .banner { background: var(--primary-light); border: 1px solid #C5E0D3; color: var(--primary-dark); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; }
+  .banner.warn { background: #FFF6E0; border-color: #F1D484; color: #6E5106; }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .num-mono { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .right { text-align: right; }
+  .center { text-align: center; }
+  hr.sep { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+  .save-indicator { font-size: 11px; color: var(--muted); padding: 6px 10px; }
+  .save-indicator.saved { color: var(--primary); }
+  details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="brand-logo">
+        <img id="ecgBrandLogo" alt="EASY-CERT Group"
+             src="https://www.easy-cert-group.com/assets/images/logo-ecg.svg"
+             onerror="this.onerror=null; this.src='https://www.easy-cert-group.com/img/88ab3b6c552829ce6505cdc2e2a26735_logo-footer-easy-cert-group-2021.png'; this.addEventListener('error',()=>{this.style.display='none'; this.nextElementSibling.style.display='flex';});">
+        <span class="brand-mark" style="display:none">ECG</span>
+      </div>
+      <div class="brand-text">
+        <h1>EASY-CERT Group</h1>
+        <div class="sub">Klimabilanz 2025</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <div class="group-title">Übersicht</div>
+      <a data-view="dashboard">Dashboard</a>
+      <a data-view="stamm">Stammdaten</a>
+      <a data-view="mitarbeiter">Mitarbeitende &amp; FTE</a>
+      <div class="group-title">Scope 1 – direkt</div>
+      <a data-view="s1_heizung">Heizung</a>
+      <a data-view="s1_fuhrpark">Fuhrpark</a>
+      <a data-view="s1_kaeltemittel">Kältemittel</a>
+      <div class="group-title">Scope 2 – Energie</div>
+      <a data-view="s2_strom">Strom</a>
+      <a data-view="s2_fernwaerme">Fernwärme</a>
+      <div class="group-title">Scope 3</div>
+      <a data-view="s31_it">3.1 IT &amp; Software</a>
+      <a data-view="s32_capital">3.2 Capital Goods</a>
+      <a data-view="s34_upstream">3.4 Upstream Transport</a>
+      <a data-view="s35_waste">3.5 Abfall</a>
+      <a data-view="s36_reisen">3.6 Geschäftsreisen</a>
+      <a data-view="s37_pendeln">3.7 Pendeln</a>
+      <a data-view="s37_ho">3.7 Homeoffice</a>
+      <div class="group-title">Auswertung</div>
+      <a data-view="ergebnis">Ergebnisse</a>
+      <a data-view="firma_bilanz">Bilanz je Firma</a>
+      <a data-view="massnahmen">Reduktionsmaßnahmen</a>
+      <div class="group-title">Konfiguration</div>
+      <a data-view="ef">Emissionsfaktoren</a>
+    </nav>
+    <div class="footer">
+      <div id="saveStatus" class="save-indicator">Bereit</div>
+      <div>v5.0 · 2026</div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script>
+// =========================================================================
+// EMISSIONSFAKTOREN (Defaults aus Tab 12 der Excel-Vorlage v4)
+// =========================================================================
+const DEFAULT_EF = [
+  { kat: "Scope 1 - Heizung", aktivitaet: "Erdgas",                       wert: 0.201, einheit: "kg CO2e/kWh",    quelle: "UBA / BAFU / DEFRA", jahr: 2024, hinweis: "Heizwert-basiert" },
+  { kat: "Scope 1 - Heizung", aktivitaet: "Heizöl extra leicht",          wert: 2.66,  einheit: "kg CO2e/Liter",  quelle: "UBA / BAFU",         jahr: 2024, hinweis: "" },
+  { kat: "Scope 1 - Heizung", aktivitaet: "Holzpellets",                  wert: 0.04,  einheit: "kg CO2e/kg",     quelle: "UBA",                jahr: 2024, hinweis: "Vorkettenemissionen, biogen separat" },
+  { kat: "Scope 1 - Fuhrpark",aktivitaet: "Diesel B7 (PKW)",              wert: 2.64,  einheit: "kg CO2e/Liter",  quelle: "UBA / BAFU",         jahr: 2024, hinweis: "Tank-to-Wheel" },
+  { kat: "Scope 1 - Fuhrpark",aktivitaet: "Benzin E5/E10 (PKW)",          wert: 2.30,  einheit: "kg CO2e/Liter",  quelle: "UBA / BAFU",         jahr: 2024, hinweis: "Tank-to-Wheel" },
+  { kat: "Scope 1 - F-Gase",  aktivitaet: "R-410A (Klimaanlagen)",        wert: 2088,  einheit: "kg CO2e/kg",     quelle: "IPCC AR6 / EU F-Gas",jahr: 2024, hinweis: "GWP100" },
+  { kat: "Scope 1 - F-Gase",  aktivitaet: "R-32 (neuere Geräte)",         wert: 675,   einheit: "kg CO2e/kg",     quelle: "IPCC AR6",           jahr: 2024, hinweis: "GWP100" },
+  { kat: "Scope 2 - Strom",   aktivitaet: "Österreich (location-based)",  wert: 0.139, einheit: "kg CO2e/kWh",    quelle: "UBA AT",             jahr: 2024, hinweis: "Energieagentur AT" },
+  { kat: "Scope 2 - Strom",   aktivitaet: "Schweiz (location-based)",     wert: 0.014, einheit: "kg CO2e/kWh",    quelle: "BAFU / treeze",      jahr: 2024, hinweis: "Sehr niedriger Mix" },
+  { kat: "Scope 2 - Strom",   aktivitaet: "Deutschland (location-based)", wert: 0.38,  einheit: "kg CO2e/kWh",    quelle: "UBA DE",             jahr: 2024, hinweis: "Bruttostromverbrauch" },
+  { kat: "Scope 2 - Strom",   aktivitaet: "AIB European Residual Mix",    wert: 0.46,  einheit: "kg CO2e/kWh",    quelle: "AIB",                jahr: 2024, hinweis: "Empfohlen market-based bei fehlenden Nachweisen" },
+  { kat: "Scope 2 - Strom",   aktivitaet: "Zertifizierter Ökostrom",      wert: 0,     einheit: "kg CO2e/kWh",    quelle: "Anbieter-spezifisch",jahr: 2024, hinweis: "HKN/GoO mit Nachweis" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Bahn AT/DE (Fernverkehr)",     wert: 0.030, einheit: "kg CO2e/Pkm",    quelle: "UBA / Tremod",       jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Bahn CH (SBB-Ökostrom)",       wert: 0.005, einheit: "kg CO2e/Pkm",    quelle: "mobitool / SBB",     jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Flug Kurzstrecke <1500 km",    wert: 0.228, einheit: "kg CO2e/Pkm",    quelle: "DEFRA 2024",         jahr: 2024, hinweis: "Inkl. RFI optional" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Flug Mittelstrecke 1500-3700", wert: 0.180, einheit: "kg CO2e/Pkm",    quelle: "DEFRA 2024",         jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Flug Langstrecke >3700 km",    wert: 0.176, einheit: "kg CO2e/Pkm",    quelle: "DEFRA 2024",         jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "PKW Diesel (Pkm)",             wert: 0.171, einheit: "kg CO2e/Pkm",    quelle: "DEFRA / UBA",        jahr: 2024, hinweis: "Avg Auslastung" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "PKW Benzin (Pkm)",             wert: 0.180, einheit: "kg CO2e/Pkm",    quelle: "DEFRA / UBA",        jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "PKW BEV (Pkm)",                wert: 0.060, einheit: "kg CO2e/Pkm",    quelle: "mobitool / UBA",     jahr: 2024, hinweis: "Strommix-abhängig" },
+  { kat: "Scope 3.6 - Reisen",aktivitaet: "Hotelübernachtung DE/AT/CH",   wert: 8.5,   einheit: "kg CO2e/Nacht",  quelle: "DEFRA Hotel Stay",   jahr: 2024, hinweis: "Land-Mittelwert" },
+  { kat: "Scope 3.7 - Pendeln",aktivitaet:"ÖV Bus/Tram",                  wert: 0.080, einheit: "kg CO2e/Pkm",    quelle: "UBA / BAFU",         jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.7 - Pendeln",aktivitaet:"Motorrad",                     wert: 0.103, einheit: "kg CO2e/Pkm",    quelle: "UBA",                jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.7 - Pendeln",aktivitaet:"E-Bike",                       wert: 0.005, einheit: "kg CO2e/Pkm",    quelle: "treeze",             jahr: 2024, hinweis: "Inkl. Strom" },
+  { kat: "Scope 3.7 - Pendeln",aktivitaet:"Fahrrad / Zu Fuss",            wert: 0,     einheit: "kg CO2e/Pkm",    quelle: "-",                  jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.7 - Homeoffice",aktivitaet:"HO-Tag DE",                 wert: 2.4,   einheit: "kg CO2e/Tag",    quelle: "EcoAct/Anthesis",    jahr: 2023, hinweis: "Heizung+Strom 8h" },
+  { kat: "Scope 3.7 - Homeoffice",aktivitaet:"HO-Tag AT",                 wert: 1.7,   einheit: "kg CO2e/Tag",    quelle: "EcoAct/Anthesis",    jahr: 2023, hinweis: "" },
+  { kat: "Scope 3.7 - Homeoffice",aktivitaet:"HO-Tag CH",                 wert: 0.7,   einheit: "kg CO2e/Tag",    quelle: "EcoAct/Anthesis",    jahr: 2023, hinweis: "Sehr niedriger Strommix" },
+  { kat: "Scope 3.1 - IT",    aktivitaet: "Spend-based SaaS",             wert: 0.18,  einheit: "kg CO2e/EUR",    quelle: "DEFRA spend-based",  jahr: 2024, hinweis: "Sehr grobe Schätzung" },
+  // v5: Erweiterte Faktorenbibliothek
+  { kat: "Scope 3.1 - Waren/DL", aktivitaet: "Laboranalysen (spend-based)", wert: 0.20, einheit: "kg CO2e/EUR", quelle: "DEFRA spend-based Lab Services", jahr: 2024, hinweis: "Prof. analytical services" },
+  { kat: "Scope 3.1 - Waren/DL", aktivitaet: "Bürobedarf (spend-based)",   wert: 0.50, einheit: "kg CO2e/EUR", quelle: "DEFRA spend-based", jahr: 2024, hinweis: "Office supplies" },
+  { kat: "Scope 3.2 - Capital", aktivitaet: "Laptop 15\" Standard",        wert: 350,  einheit: "kg CO2e/Stück", quelle: "DEFRA / IT Eco-Score", jahr: 2024, hinweis: "Cradle-to-Gate" },
+  { kat: "Scope 3.2 - Capital", aktivitaet: "Laptop Premium",              wert: 450,  einheit: "kg CO2e/Stück", quelle: "DEFRA / IT Eco-Score", jahr: 2024, hinweis: "Cradle-to-Gate" },
+  { kat: "Scope 3.2 - Capital", aktivitaet: "Monitor 24\"",                wert: 280,  einheit: "kg CO2e/Stück", quelle: "DEFRA / IT Eco-Score", jahr: 2024, hinweis: "Cradle-to-Gate" },
+  { kat: "Scope 3.2 - Capital", aktivitaet: "Monitor 27\"",                wert: 340,  einheit: "kg CO2e/Stück", quelle: "DEFRA / IT Eco-Score", jahr: 2024, hinweis: "Cradle-to-Gate" },
+  { kat: "Scope 3.2 - Capital", aktivitaet: "Drucker Multifunktion",       wert: 180,  einheit: "kg CO2e/Stück", quelle: "DEFRA / IT Eco-Score", jahr: 2024, hinweis: "Cradle-to-Gate" },
+  { kat: "Scope 3.4 - Transport", aktivitaet: "Kurier (Straße, EU)",       wert: 0.15, einheit: "kg CO2e/tkm",  quelle: "DEFRA Courier 2024", jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.4 - Transport", aktivitaet: "Kurier (Luftfracht)",       wert: 0.80, einheit: "kg CO2e/tkm",  quelle: "DEFRA Air Freight 2024", jahr: 2024, hinweis: "Express ~5× Straße" },
+  { kat: "Scope 3.4 - Transport", aktivitaet: "Post Standard",             wert: 0.12, einheit: "kg CO2e/tkm",  quelle: "DEFRA Post 2024", jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.4 - Material",  aktivitaet: "Polyethylen-Sack (PE)",     wert: 2.5,  einheit: "kg CO2e/kg",   quelle: "ecoinvent v3.10", jahr: 2024, hinweis: "Probenahmesäcke" },
+  { kat: "Scope 3.4 - Material",  aktivitaet: "Sicherheitsschuhe",         wert: 14,   einheit: "kg CO2e/kg",   quelle: "DEFRA Bekleidung / ecoinvent", jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.4 - Material",  aktivitaet: "Bekleidung (Overall etc.)", wert: 15,   einheit: "kg CO2e/kg",   quelle: "DEFRA Bekleidung", jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.4 - Material",  aktivitaet: "Nitril-Handschuhe",         wert: 3.5,  einheit: "kg CO2e/kg",   quelle: "ecoinvent", jahr: 2024, hinweis: "" },
+  { kat: "Scope 3.5 - Waste",     aktivitaet: "WEEE Recycling EU-Mix",     wert: 0.65, einheit: "kg CO2e/kg",   quelle: "DEFRA WEEE 2024", jahr: 2024, hinweis: "End-of-Life" },
+  { kat: "Scope 3.5 - Waste",     aktivitaet: "Papier-Recycling",          wert: 0.02, einheit: "kg CO2e/kg",   quelle: "DEFRA Waste 2024", jahr: 2024, hinweis: "DSGVO-Aktenvernichtung" },
+];
+
+// v5: Lookup-Tabellen für neue Scopes
+const CAPITAL_TYPEN = {
+  "Laptop 15\" Standard": 350,
+  "Laptop Premium":       450,
+  "Monitor 24\"":         280,
+  "Monitor 27\"":         340,
+  "Drucker Multifunktion":180,
+  "Smartphone":            55,
+  "Tablet":                95,
+};
+const VERSAND_TYPEN = {
+  "Kurier Straße (EU)":      0.15,
+  "Kurier Straße (Inland)":  0.15,
+  "Kurier Luftfracht":       0.80,
+  "Post Standard":           0.12,
+};
+const MATERIAL_TYPEN = {
+  "Polyethylen-Sack (PE)":   2.5,
+  "Sicherheitsschuhe":       14,
+  "Bekleidung (Overall)":    15,
+  "Nitril-Handschuhe":       3.5,
+  "Etiketten/Papier":        1.5,
+};
+const WASTE_TYPEN = {
+  "WEEE Elektroschrott":     0.65,
+  "Papier-Recycling":        0.02,
+  "Kunststoff (PE/PP)":      0.45,
+};
+
+// =========================================================================
+// DEFAULT STAMMDATEN
+// =========================================================================
+const ECG_GROUP_LOGO_URL = "https://www.easy-cert-group.com/assets/images/logo-ecg.svg";
+const ECG_BASE = "https://www.easy-cert-group.com/img/";
+// Grün/schwarze Lupe – passt zur ECG-Bildmarke, als Symbol-only für Easy-Cert-Services
+const ECG_LUPE_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">' +
+  '<circle cx="26" cy="26" r="17" stroke="%2301A747" stroke-width="6"/>' +
+  '<path d="M17 27 L24 34 L36 20" stroke="%2301A747" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<line x1="38.5" y1="38.5" x2="55" y2="55" stroke="%231D1D1B" stroke-width="7" stroke-linecap="round"/>' +
+  '</svg>'
+).replace(/%2523/g, "%23");
+const DEFAULT_FIRMEN = [
+  { land: "Österreich",  name: "Austria Bio Garantie GmbH",                rechtsform: "GmbH", hauptstandort: "Enzersfeld", domain: "abg.at",                kuerzel: "ABG",
+    logoUrl: ECG_BASE + "19abe5049397abdccc2382a86f753608_ZM_Bio-Garantie_Web_klein.png" },
+  { land: "Österreich",  name: "Austria Bio Garantie Landwirtschaft GmbH", rechtsform: "GmbH", hauptstandort: "Enzersfeld", domain: "abg.at",                kuerzel: "ABG-L",
+    logoUrl: ECG_BASE + "19abe5049397abdccc2382a86f753608_ZM_Bio-Garantie_Web_klein.png" },
+  { land: "Österreich",  name: "agroVet GmbH",                             rechtsform: "GmbH", hauptstandort: "Enzersfeld", domain: "agrovet.at",            kuerzel: "AV",
+    logoUrl: ECG_BASE + "a9d0d4f788102ab764fb922437b87f24_agrovet_1.png" },
+  { land: "Österreich",  name: "Easy Cert Services GmbH",                  rechtsform: "GmbH", hauptstandort: "Enzersfeld", domain: "easy-cert-group.com",   kuerzel: "ECS-AT",
+    logoUrl: ECG_LUPE_SVG },
+  { land: "Schweiz",     name: "Bio Inspecta AG",                          rechtsform: "AG",   hauptstandort: "Frick",      domain: "bio-inspecta.ch",       kuerzel: "BI",
+    logoUrl: ECG_BASE + "60e8bb7bf43690fcab8421b59890cec0_bio-inspecta_rgb.png" },
+  { land: "Schweiz",     name: "Q. Inspecta AG",                           rechtsform: "AG",   hauptstandort: "Frick",      domain: "q-inspecta.ch",         kuerzel: "QI",
+    logoUrl: ECG_BASE + "26ef6ccd73ae33d4987933a7935a12e3_q-inspecta_rgb.png" },
+  { land: "Schweiz",     name: "Easy Cert Services AG",                    rechtsform: "AG",   hauptstandort: "Frick",      domain: "easy-cert-group.com",   kuerzel: "ECS-CH",
+    logoUrl: ECG_LUPE_SVG },
+  { land: "Schweiz",     name: "Ceres Cert AG",                            rechtsform: "AG",   hauptstandort: "Frick",      domain: "ceres-cert.com",        kuerzel: "CC",
+    logoUrl: ECG_BASE + "62f7dcf97c0c39cb585bd234d0e9ed34_CERES_Logo.jpg" },
+  { land: "Schweiz",     name: "Carbon Standards International AG",        rechtsform: "AG",   hauptstandort: "Frick",      domain: "carbon-standards.com",  kuerzel: "CSI",
+    logoUrl: ECG_BASE + "bc3c2718a32f2c6ea9339b6cdef7c9b1_033_CARBON-STANDARDS-int_rgb.png" },
+  { land: "Deutschland", name: "Ceres Certification GmbH",                 rechtsform: "GmbH", hauptstandort: "Hersbruck",  domain: "ceres-cert.com",        kuerzel: "CC-DE",
+    logoUrl: ECG_BASE + "55660bb334387a257c82621c5a07b4bc_CERES-Certification_Logo_(1).png" },
+];
+const DEFAULT_STANDORTE = [
+  { land: "Österreich",  name: "Enzersfeld", anschrift: "", typ: "" },
+  { land: "Österreich",  name: "Lebring",    anschrift: "", typ: "" },
+  { land: "Österreich",  name: "Innsbruck",  anschrift: "", typ: "" },
+  { land: "Schweiz",     name: "Frick",      anschrift: "", typ: "" },
+  { land: "Schweiz",     name: "Romandie",   anschrift: "", typ: "" },
+  { land: "Schweiz",     name: "Tessin",     anschrift: "", typ: "" },
+  { land: "Deutschland", name: "Hersbruck",  anschrift: "", typ: "" },
+];
+const LAENDER = ["Österreich", "Schweiz", "Deutschland"];
+const HEIZ_TRAEGER = ["Erdgas (kWh)", "Heizöl (Liter)", "Pellets (kg)"];
+const HEIZ_EF = { "Erdgas (kWh)": 0.201, "Heizöl (Liter)": 2.66, "Pellets (kg)": 0.04 };
+const FAHRZ_ANTRIEB = ["Diesel", "Benzin", "BEV", "Hybrid"];
+const FAHRZ_EF = { "Diesel": 2.64, "Benzin": 2.30, "BEV": 0, "Hybrid": 1.80 };
+const KAELT_TYP = ["R-410A", "R-32", "R-134a", "R-407C", "R-744 (CO2)"];
+const KAELT_GWP = { "R-410A": 2088, "R-32": 675, "R-134a": 1430, "R-407C": 1774, "R-744 (CO2)": 1 };
+const STROM_EF_LAND = { "Österreich": 0.139, "Schweiz": 0.014, "Deutschland": 0.38 };
+const REISE_TYPEN = {
+  "Bahn AT/DE":            0.030,
+  "Bahn CH":               0.005,
+  "Flug Kurzstrecke":      0.228,
+  "Flug Mittelstrecke":    0.180,
+  "Flug Langstrecke":      0.176,
+  "PKW Diesel":            0.171,
+  "PKW Benzin":            0.180,
+  "PKW BEV":               0.060,
+  "Hotel (Nächte)":        8.5,
+};
+const PENDEL_VKM = {
+  "PKW (Diesel)":   0.171,
+  "PKW (Benzin)":   0.180,
+  "PKW (BEV)":      0.060,
+  "Motorrad":       0.103,
+  "ÖV (Bus/Tram)":  0.080,
+  "ÖV (Bahn)":      0.030,
+  "Fahrrad":        0,
+  "E-Bike":         0.005,
+  "Zu Fuss":        0,
+};
+const HO_EF_LAND = { "Österreich": 1.7, "Schweiz": 0.7, "Deutschland": 2.4 };
+
+const DEFAULT_MITARBEITER = [
+  { id:"P001", name:"Beispiel MA AT-1", hauptstandort:"Enzersfeld", beschaeftigung:100,
+    allokationen:{"Austria Bio Garantie GmbH":60,"agroVet GmbH":20,"Easy Cert Services GmbH":20},
+    buerotage:4, hotage:1, anderetage:0, reisetage:8 },
+  { id:"P002", name:"Beispiel MA AT-2", hauptstandort:"Lebring", beschaeftigung:80,
+    allokationen:{"Austria Bio Garantie GmbH":100},
+    buerotage:3, hotage:2, anderetage:0, reisetage:12 },
+  { id:"P003", name:"Beispiel MA CH-1", hauptstandort:"Frick", beschaeftigung:100,
+    allokationen:{"Bio Inspecta AG":70,"Carbon Standards International AG":30},
+    buerotage:3, hotage:2, anderetage:0, reisetage:25 },
+  { id:"P004", name:"Beispiel MA CH-2", hauptstandort:"Romandie", beschaeftigung:60,
+    allokationen:{"Bio Inspecta AG":100},
+    buerotage:2, hotage:3, anderetage:0, reisetage:18 },
+  { id:"P005", name:"Beispiel MA DE-1", hauptstandort:"Hersbruck", beschaeftigung:100,
+    allokationen:{"Ceres Certification GmbH":100},
+    buerotage:5, hotage:0, anderetage:0, reisetage:4 },
+  { id:"P006", name:"Beispiel MA AT-3", hauptstandort:"Innsbruck", beschaeftigung:100,
+    allokationen:{"Austria Bio Garantie Landwirtschaft GmbH":100},
+    buerotage:3, hotage:1, anderetage:1, reisetage:30 },
+];
+
+const DEFAULT_MASSNAHMEN = [
+  { scope:"Scope 1", hebel:"Heizung", massnahme:"Umstellung Erdgas auf Wärmepumpe", potential:"hoch", kosten:"mittel", zeit:"lang", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 1", hebel:"Fuhrpark", massnahme:"Sukzessive Umstellung Firmenfahrzeuge auf BEV", potential:"hoch", kosten:"hoch", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 1", hebel:"Kältemittel", massnahme:"Wartungsintervalle erhöhen, F-Gas Leckage-Kontrolle", potential:"niedrig", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 2", hebel:"Strom", massnahme:"Bezug zertifizierter Ökostrom (HKN/GoO) je Standort", potential:"hoch", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 2", hebel:"Strom", massnahme:"PV-Anlage auf Standortdach", potential:"mittel", kosten:"hoch", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 2", hebel:"Strom", massnahme:"LED-Umrüstung & smarte Steuerung Beleuchtung", potential:"niedrig", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.6", hebel:"Reisen", massnahme:"Reise-Policy: Bahn statt Kurzstreckenflug <700 km", potential:"hoch", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.6", hebel:"Reisen", massnahme:"Routenoptimierung Freelancer-Kontrollen", potential:"mittel", kosten:"niedrig", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.6", hebel:"Reisen", massnahme:"E-Auto-Vorgabe bei Mietwagen/Freelancer-PKW", potential:"mittel", kosten:"niedrig", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.7", hebel:"Pendeln", massnahme:"Jobticket/ÖV-Abo-Zuschuss je Standort", potential:"mittel", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.7", hebel:"Pendeln", massnahme:"Bike-Leasing / Dienstrad-Programm", potential:"niedrig", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.1", hebel:"IT", massnahme:"Cloud-Anbieter mit 100% EE-Bezug bevorzugen", potential:"mittel", kosten:"niedrig", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.1", hebel:"IT", massnahme:"Hardware-Lebenszyklus von 3 auf 5 Jahre verlängern", potential:"mittel", kosten:"niedrig", zeit:"mittel", verant:"", zieljahr:"", status:"offen" },
+  { scope:"Scope 3.7", hebel:"Homeoffice", massnahme:"Ökostrom-Empfehlung Mitarbeiter (Awareness)", potential:"niedrig", kosten:"niedrig", zeit:"kurz", verant:"", zieljahr:"", status:"offen" },
+];
+
+// =========================================================================
+// STATE
+// =========================================================================
+const STORAGE_KEY = "ecg_klimabilanz_v1";
+function emptyState() {
+  return {
+    meta: {
+      organisation: "EASY-CERT Group",
+      jahr: 2025,
+      methodik: "GHG Protocol Corporate Standard, operational control",
+      verantwortlich: "",
+      stand: new Date().toISOString().slice(0,10),
+    },
+    firmen: structuredClone(DEFAULT_FIRMEN),
+    standorte: structuredClone(DEFAULT_STANDORTE),
+    s1_heizung: DEFAULT_STANDORTE.flatMap(s => HEIZ_TRAEGER.map(t => ({
+      land: s.land, standort: s.name, traeger: t, menge: 0, ef: HEIZ_EF[t], anm: ""
+    }))),
+    s1_fuhrpark: [],
+    s1_kaeltemittel: [],
+    s2_strom: DEFAULT_STANDORTE.map(s => ({
+      land: s.land, standort: s.name, kwh: 0, oeko_anteil: 0,
+      ef_loc: STROM_EF_LAND[s.land], ef_mkt: STROM_EF_LAND[s.land], anm: ""
+    })),
+    s2_fernwaerme: [],
+    s36_reisen: [],
+    s37_pendeln: DEFAULT_STANDORTE.flatMap(s => Object.keys(PENDEL_VKM).map(v => ({
+      standort: s.name, land: s.land, vkm: v, anteil_ma_pct: 0, mittel_km: 0,
+      arbeitstage: 210, wege_tag: 2, anzahl_ma: 0, ef: PENDEL_VKM[v]
+    }))),
+    s37_ho: DEFAULT_STANDORTE.map(s => ({
+      land: s.land, standort: s.name, anzahl_ma: 0, ho_tage_woche: 0,
+      arbeitswochen: 46, ef: HO_EF_LAND[s.land]
+    })),
+    s31_it: [],
+    s32_capital: [],
+    s34_versand: [],
+    s34_material: [],
+    s35_waste: [],
+    mitarbeiter: structuredClone(DEFAULT_MITARBEITER),
+    ef: structuredClone(DEFAULT_EF),
+    massnahmen: structuredClone(DEFAULT_MASSNAHMEN),
+  };
+}
+
+let state = loadState();
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!s.mitarbeiter) s.mitarbeiter = structuredClone(DEFAULT_MITARBEITER);
+      // Migration: Domains/Kürzel/Logo zu Firmen ergänzen
+      if (s.firmen) s.firmen.forEach(f => {
+        const def = DEFAULT_FIRMEN.find(d => d.name === f.name);
+        if (def) {
+          if (!f.domain)   f.domain   = def.domain;
+          if (!f.kuerzel)  f.kuerzel  = def.kuerzel;
+          if (def.logoUrl) f.logoUrl  = def.logoUrl;  // offizielle ECG-Logos überschreiben alte Einträge
+        } else {
+          if (f.domain === undefined)  f.domain  = "";
+          if (f.kuerzel === undefined) f.kuerzel = (f.name||"").split(" ").filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join("").substring(0,4) || "?";
+          if (f.logoUrl === undefined) f.logoUrl = "";
+        }
+      });
+      // v5: neue Scope-3 Kategorien
+      if (!s.s32_capital)  s.s32_capital  = [];
+      if (!s.s34_versand)  s.s34_versand  = [];
+      if (!s.s34_material) s.s34_material = [];
+      if (!s.s35_waste)    s.s35_waste    = [];
+      return s;
+    }
+  } catch(e) { console.warn("Konnte gespeicherten Stand nicht laden", e); }
+  return emptyState();
+}
+
+// Logo-Helper: bevorzugt logoUrl, sonst Favicon, sonst Initialen-Badge
+function firmaLogo(firma, opts={}) {
+  const sz = opts.size || "";  // "" = normal, "lg" = large
+  const wrap = el("span", { class: "firma-cell" });
+  const fb = el("span", { class: "firma-logo-fallback" + (sz?" "+sz:"") }, (firma.kuerzel || (firma.name||"?")[0] || "?").substring(0,5));
+  const src = (firma.logoUrl && firma.logoUrl.trim())
+            ? firma.logoUrl.trim()
+            : (firma.domain && firma.domain.trim()
+               ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(firma.domain.trim())}&sz=64`
+               : null);
+  if (src) {
+    const isCustom = !!(firma.logoUrl && firma.logoUrl.trim());
+    const img = el("img", {
+      class: "firma-logo" + (sz?" "+sz:"") + (isCustom?" wide":""),
+      src: src,
+      alt: firma.name || "",
+      loading: "lazy"
+    });
+    img.addEventListener("error", () => { img.style.display = "none"; fb.style.display = "inline-flex"; });
+    fb.style.display = "none";
+    wrap.appendChild(img);
+  }
+  wrap.appendChild(fb);
+  if (opts.withName !== false) {
+    wrap.appendChild(el("span", { class: "firma-name" }, firma.name || ""));
+  }
+  return wrap;
+}
+function firmaByName(name) { return state.firmen.find(f => f.name === name); }
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const ind = document.getElementById("saveStatus");
+    if (ind) {
+      ind.textContent = "✓ Gespeichert " + new Date().toLocaleTimeString("de-DE",{hour:'2-digit',minute:'2-digit'});
+      ind.className = "save-indicator saved";
+      clearTimeout(window.__saveTimer);
+      window.__saveTimer = setTimeout(()=>{ ind.textContent = "Auto-Save aktiv"; }, 3000);
+    }
+  } catch(e) { console.error(e); }
+}
+
+// =========================================================================
+// HELPERS
+// =========================================================================
+const fmt = (n, d=3) => (isFinite(n) ? Number(n).toLocaleString("de-DE", { minimumFractionDigits:d, maximumFractionDigits:d }) : "0");
+const fmtKg = n => fmt(n, 0);
+const fmtT = n => fmt(n/1000, 3);
+const fmtPct = n => (isFinite(n)?Number(n).toLocaleString("de-DE",{maximumFractionDigits:1}):"0") + " %";
+const num = v => { const x = parseFloat(String(v).replace(",",".")); return isNaN(x)?0:x; };
+function el(tag, attrs={}, ...children) {
+  const e = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === "class") e.className = attrs[k];
+    else if (k === "html") e.innerHTML = attrs[k];
+    else if (k.startsWith("on") && typeof attrs[k]==="function") e.addEventListener(k.substring(2), attrs[k]);
+    else if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+function input(value, onchange, opts={}) {
+  const i = el("input", { type: opts.type||"text", value: value??"" });
+  if (opts.placeholder) i.placeholder = opts.placeholder;
+  if (opts.step) i.step = opts.step;
+  i.addEventListener("input", e => { onchange(e.target.value); saveState(); refreshKpiBar(); });
+  return i;
+}
+function select(value, options, onchange) {
+  const s = el("select");
+  for (const o of options) {
+    const opt = el("option", { value: o });
+    opt.textContent = o;
+    if (o === value) opt.selected = true;
+    s.appendChild(opt);
+  }
+  s.addEventListener("change", e => { onchange(e.target.value); saveState(); refreshKpiBar(); });
+  return s;
+}
+function delBtn(onClick) {
+  return el("button", { class: "sm danger delete-btn", onclick: onClick }, "✕");
+}
+
+// =========================================================================
+// BERECHNUNGEN
+// =========================================================================
+function calcS1Heizung() { return state.s1_heizung.reduce((sum,r)=> sum + num(r.menge)*num(r.ef), 0); }
+function calcS1Fuhrpark() {
+  return state.s1_fuhrpark.reduce((sum,r)=> {
+    const treibstoff = num(r.km) * num(r.verbrauch) / 100;
+    return sum + treibstoff * num(r.ef);
+  }, 0);
+}
+function calcS1Kaelte() { return state.s1_kaeltemittel.reduce((sum,r)=> sum + num(r.nachfuell)*num(r.gwp), 0); }
+function calcS1() { return calcS1Heizung() + calcS1Fuhrpark() + calcS1Kaelte(); }
+
+function calcS2StromLoc() {
+  return state.s2_strom.reduce((sum,r)=> sum + num(r.kwh) * num(r.ef_loc), 0);
+}
+function calcS2StromMkt() {
+  return state.s2_strom.reduce((sum,r)=> {
+    const oeko = Math.min(100, Math.max(0, num(r.oeko_anteil)))/100;
+    return sum + num(r.kwh) * (1-oeko) * num(r.ef_mkt);
+  }, 0);
+}
+function calcS2Fernwaerme() { return state.s2_fernwaerme.reduce((sum,r)=> sum + num(r.kwh)*num(r.ef), 0); }
+function calcS2Loc() { return calcS2StromLoc() + calcS2Fernwaerme(); }
+function calcS2Mkt() { return calcS2StromMkt() + calcS2Fernwaerme(); }
+
+function calcS36() {
+  return state.s36_reisen.reduce((sum,r)=> {
+    const isHotel = (r.vkm||"").includes("Hotel");
+    const aktivitaet = isHotel ? num(r.trips)*num(r.distanz) : num(r.trips)*num(r.distanz);
+    // For hotel: trips*distanz interpreted as nights*1 (distanz=1) OR nights directly. Use pkm field.
+    return sum + num(r.pkm) * num(r.ef);
+  }, 0);
+}
+function calcS37Pendeln() {
+  return state.s37_pendeln.reduce((sum,r)=> sum + num(r.pkm) * num(r.ef), 0);
+}
+function calcS37HO() {
+  return state.s37_ho.reduce((sum,r)=> sum + num(r.ho_tage_gesamt) * num(r.ef), 0);
+}
+function calcS31IT() { return state.s31_it.reduce((sum,r)=> sum + num(r.menge)*num(r.ef), 0); }
+function calcS32Capital() { return state.s32_capital.reduce((sum,r)=> sum + num(r.anzahl)*num(r.ef), 0); }
+function calcS34Versand() {
+  // tkm = (gewicht/1000) * distanz; kg = anzahl * tkm * ef
+  return state.s34_versand.reduce((sum,r)=> {
+    const tkm = num(r.anzahl) * (num(r.gewicht)/1000) * num(r.distanz);
+    return sum + tkm * num(r.ef);
+  }, 0);
+}
+function calcS34Material() {
+  // kg = menge * gewicht_pro_einheit * ef
+  return state.s34_material.reduce((sum,r)=> sum + num(r.menge)*num(r.gewicht)*num(r.ef), 0);
+}
+function calcS34() { return calcS34Versand() + calcS34Material(); }
+function calcS35Waste() {
+  return state.s35_waste.reduce((sum,r)=> {
+    const ges = num(r.anzahl) * num(r.gewicht);
+    return sum + ges * num(r.ef);
+  }, 0);
+}
+
+function recalcRows() {
+  state.s37_pendeln.forEach(r => {
+    r.pkm = num(r.anteil_ma_pct)/100 * num(r.anzahl_ma) * num(r.mittel_km) * num(r.arbeitstage) * num(r.wege_tag);
+  });
+  state.s37_ho.forEach(r => {
+    r.ho_tage_gesamt = num(r.anzahl_ma) * num(r.ho_tage_woche) * num(r.arbeitswochen);
+  });
+  state.s36_reisen.forEach(r => {
+    r.pkm = num(r.trips) * num(r.distanz);
+  });
+}
+
+// FTE-Allokation: Gewichte je (Standort, Firma)
+function getStandortFirmaWeights() {
+  const out = {};
+  state.standorte.forEach(s => { out[s.name] = {}; });
+  (state.mitarbeiter||[]).forEach(ma => {
+    if (!out[ma.hauptstandort]) return;
+    const besch = num(ma.beschaeftigung)/100;
+    Object.entries(ma.allokationen||{}).forEach(([firma, pct]) => {
+      out[ma.hauptstandort][firma] = (out[ma.hauptstandort][firma]||0) + besch * num(pct)/100;
+    });
+  });
+  return out;
+}
+// Effektive FTE je Firma (Summe über alle Standorte)
+function getFteSummen() {
+  const out = {};
+  state.firmen.forEach(f => { out[f.name] = 0; });
+  (state.mitarbeiter||[]).forEach(ma => {
+    const besch = num(ma.beschaeftigung)/100;
+    Object.entries(ma.allokationen||{}).forEach(([firma, pct]) => {
+      out[firma] = (out[firma]||0) + besch * num(pct)/100;
+    });
+  });
+  return out;
+}
+// Allokiert eine standortbasierte Emissionsmenge {standort: kg} auf Firmen
+function allocateStandortByFirma(standortKg) {
+  const w = getStandortFirmaWeights();
+  const result = {}; state.firmen.forEach(f => result[f.name]=0); result["_unzugeordnet"]=0;
+  Object.entries(standortKg).forEach(([std, kg]) => {
+    const sw = w[std] || {};
+    const total = Object.values(sw).reduce((a,b)=>a+b, 0);
+    if (total === 0) { result["_unzugeordnet"] += kg; return; }
+    Object.entries(sw).forEach(([firma, val]) => {
+      if (result[firma] === undefined) result[firma] = 0;
+      result[firma] += kg * val / total;
+    });
+  });
+  return result;
+}
+function calcEmissionsByFirma() {
+  recalcRows();
+  const cats = ["s1_heiz","s1_fuhr","s1_kaelte","s2_strom_loc","s2_strom_mkt","s2_fernw","s31","s32","s34v","s34m","s35","s36","s37p","s37h"];
+  const result = {};
+  const initFirma = () => Object.fromEntries(cats.map(c=>[c,0]));
+  state.firmen.forEach(f => { result[f.name] = initFirma(); });
+  result["_unzugeordnet"] = initFirma();
+
+  // Heizung (standortbasiert)
+  const heizPerStd = {};
+  state.s1_heizung.forEach(r => { heizPerStd[r.standort] = (heizPerStd[r.standort]||0) + num(r.menge)*num(r.ef); });
+  const heizAlloc = allocateStandortByFirma(heizPerStd);
+  Object.entries(heizAlloc).forEach(([f,v]) => { if (result[f]) result[f].s1_heiz = v; });
+
+  // Fuhrpark (direkt)
+  state.s1_fuhrpark.forEach(r => {
+    const kg = num(r.km)*num(r.verbrauch)/100*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s1_fuhr += kg;
+  });
+
+  // Kältemittel (standortbasiert)
+  const kaeltePerStd = {};
+  state.s1_kaeltemittel.forEach(r => { kaeltePerStd[r.standort] = (kaeltePerStd[r.standort]||0) + num(r.nachfuell)*num(r.gwp); });
+  const kaelteAlloc = allocateStandortByFirma(kaeltePerStd);
+  Object.entries(kaelteAlloc).forEach(([f,v]) => { if (result[f]) result[f].s1_kaelte = v; });
+
+  // Strom location+market (standortbasiert)
+  const stromLocPerStd = {}, stromMktPerStd = {};
+  state.s2_strom.forEach(r => {
+    const oeko = Math.min(100,Math.max(0,num(r.oeko_anteil)))/100;
+    stromLocPerStd[r.standort] = (stromLocPerStd[r.standort]||0) + num(r.kwh)*num(r.ef_loc);
+    stromMktPerStd[r.standort] = (stromMktPerStd[r.standort]||0) + num(r.kwh)*(1-oeko)*num(r.ef_mkt);
+  });
+  Object.entries(allocateStandortByFirma(stromLocPerStd)).forEach(([f,v]) => { if (result[f]) result[f].s2_strom_loc = v; });
+  Object.entries(allocateStandortByFirma(stromMktPerStd)).forEach(([f,v]) => { if (result[f]) result[f].s2_strom_mkt = v; });
+
+  // Fernwärme (standortbasiert)
+  const fwPerStd = {};
+  state.s2_fernwaerme.forEach(r => { fwPerStd[r.standort] = (fwPerStd[r.standort]||0) + num(r.kwh)*num(r.ef); });
+  Object.entries(allocateStandortByFirma(fwPerStd)).forEach(([f,v]) => { if (result[f]) result[f].s2_fernw = v; });
+
+  // S3.1 IT (direkt)
+  state.s31_it.forEach(r => {
+    const kg = num(r.menge)*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s31 += kg;
+  });
+
+  // S3.6 Reisen (direkt)
+  state.s36_reisen.forEach(r => {
+    const kg = num(r.trips)*num(r.distanz)*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s36 += kg;
+  });
+
+  // S3.2 Capital Goods (direkt)
+  state.s32_capital.forEach(r => {
+    const kg = num(r.anzahl)*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s32 += kg;
+  });
+
+  // S3.4 Upstream Versand (direkt)
+  state.s34_versand.forEach(r => {
+    const tkm = num(r.anzahl)*(num(r.gewicht)/1000)*num(r.distanz);
+    const kg = tkm*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s34v += kg;
+  });
+
+  // S3.4 Upstream Material (direkt)
+  state.s34_material.forEach(r => {
+    const kg = num(r.menge)*num(r.gewicht)*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s34m += kg;
+  });
+
+  // S3.5 Waste (direkt)
+  state.s35_waste.forEach(r => {
+    const kg = num(r.anzahl)*num(r.gewicht)*num(r.ef);
+    const tgt = result[r.firma] ? r.firma : "_unzugeordnet";
+    result[tgt].s35 += kg;
+  });
+
+  // S3.7 Pendeln (standortbasiert)
+  const pendPerStd = {};
+  state.s37_pendeln.forEach(r => {
+    const pkm = num(r.anteil_ma_pct)/100*num(r.anzahl_ma)*num(r.mittel_km)*num(r.arbeitstage)*num(r.wege_tag);
+    pendPerStd[r.standort] = (pendPerStd[r.standort]||0) + pkm*num(r.ef);
+  });
+  Object.entries(allocateStandortByFirma(pendPerStd)).forEach(([f,v]) => { if (result[f]) result[f].s37p = v; });
+
+  // S3.7 HO (standortbasiert)
+  const hoPerStd = {};
+  state.s37_ho.forEach(r => {
+    hoPerStd[r.standort] = (hoPerStd[r.standort]||0) + num(r.anzahl_ma)*num(r.ho_tage_woche)*num(r.arbeitswochen)*num(r.ef);
+  });
+  Object.entries(allocateStandortByFirma(hoPerStd)).forEach(([f,v]) => { if (result[f]) result[f].s37h = v; });
+
+  return result;
+}
+
+function calcTotals() {
+  recalcRows();
+  const s1 = calcS1();
+  const s2loc = calcS2Loc();
+  const s2mkt = calcS2Mkt();
+  const s31 = calcS31IT();
+  const s32 = calcS32Capital();
+  const s34v = calcS34Versand();
+  const s34m = calcS34Material();
+  const s34 = s34v + s34m;
+  const s35 = calcS35Waste();
+  const s36 = calcS36();
+  const s37p = calcS37Pendeln();
+  const s37h = calcS37HO();
+  const total = s1 + s2mkt + s31 + s32 + s34 + s35 + s36 + s37p + s37h;
+  return {
+    s1_heiz: calcS1Heizung(),
+    s1_fuhr: calcS1Fuhrpark(),
+    s1_kaelte: calcS1Kaelte(),
+    s34v, s34m,
+    s1, s2loc, s2mkt, s31, s32, s34, s35, s36, s37p, s37h, total
+  };
+}
+
+// =========================================================================
+// VIEWS
+// =========================================================================
+const VIEWS = {};
+
+function refreshKpiBar() {
+  const el = document.getElementById("kpiBar");
+  if (!el) return;
+  const t = calcTotals();
+  el.innerHTML = "";
+  const s3total = t.s31+t.s32+t.s34+t.s35+t.s36+t.s37p+t.s37h;
+  el.appendChild(makeKpi("Gesamt (market)", fmtT(t.total)+" t", true));
+  el.appendChild(makeKpi("Scope 1", fmtT(t.s1)+" t"));
+  el.appendChild(makeKpi("Scope 2 market", fmtT(t.s2mkt)+" t"));
+  el.appendChild(makeKpi("Scope 3", fmtT(s3total)+" t"));
+}
+function makeKpi(label, value, accent=false) {
+  return el("div", { class: "kpi" + (accent?" accent":"") },
+    el("div", { class: "label" }, label),
+    el("div", { class: "value", html: value })
+  );
+}
+function makeFirmaKpi(label, firma, kgValue) {
+  const wrap = el("div", { class: "kpi" });
+  wrap.appendChild(el("div", { class: "label" }, label));
+  const valRow = el("div", { style: "display:flex;align-items:center;gap:10px;margin-top:4px" });
+  valRow.appendChild(firmaLogo(firma, { withName: false, size: "lg" }));
+  const txt = el("div", {},
+    el("div", { class: "value", style: "font-size:20px;line-height:1.1", html: `${fmtT(kgValue)} <small>t</small>` }),
+    el("div", { class: "muted", style: "font-size:11px;margin-top:2px" }, firma.name)
+  );
+  valRow.appendChild(txt);
+  wrap.appendChild(valRow);
+  return wrap;
+}
+function makePrintHeader(title) {
+  const printHeader = el("div", { class: "print-header" });
+  const phLogo = el("div", { class: "brand-logo print-logo", style: "padding:6px 10px;border-radius:8px;background:#fff;border:1px solid #DCE3DE;height:56px;display:flex;align-items:center" });
+  const img = el("img", {
+    src: "https://www.easy-cert-group.com/assets/images/logo-ecg.svg",
+    alt: "EASY-CERT Group",
+    style: "max-height:42px;max-width:160px"
+  });
+  img.addEventListener("error", () => {
+    img.src = "https://www.easy-cert-group.com/img/88ab3b6c552829ce6505cdc2e2a26735_logo-footer-easy-cert-group-2021.png";
+  });
+  phLogo.appendChild(img);
+  printHeader.appendChild(phLogo);
+  printHeader.appendChild(el("div", {},
+    el("h1", {}, title),
+    el("div", { class: "meta" }, `EASY-CERT Group · Berichtsjahr ${state.meta.jahr} · Stand ${state.meta.stand} · ${state.meta.methodik}`)
+  ));
+  return printHeader;
+}
+
+// ---------- DASHBOARD ----------
+VIEWS.dashboard = function() {
+  const t = calcTotals();
+  const root = el("div");
+  root.appendChild(el("div", { class: "topbar" },
+    el("h2", {}, "Dashboard – Klimabilanz " + state.meta.jahr),
+    el("div", { class: "actions" },
+      el("button", { class: "primary", onclick: () => switchView("ergebnis") }, "Zu den Ergebnissen →")
+    )
+  ));
+  // KPIs
+  const kpi = el("div", { class: "kpi-grid" });
+  kpi.appendChild(makeKpi("Gesamt (market-based)", `${fmtT(t.total)} <small>t CO₂e</small>`, true));
+  kpi.appendChild(makeKpi("Scope 1 – direkt",      `${fmtT(t.s1)} <small>t</small>`));
+  kpi.appendChild(makeKpi("Scope 2 market",        `${fmtT(t.s2mkt)} <small>t</small>`));
+  kpi.appendChild(makeKpi("Scope 2 location",      `${fmtT(t.s2loc)} <small>t</small>`));
+  kpi.appendChild(makeKpi("Scope 3 gesamt",        `${fmtT(t.s31+t.s32+t.s34+t.s35+t.s36+t.s37p+t.s37h)} <small>t</small>`));
+  kpi.appendChild(makeKpi("Anteil Scope 3",        `${fmtPct(t.total ? (t.s31+t.s32+t.s34+t.s35+t.s36+t.s37p+t.s37h)/t.total*100 : 0)}`));
+  root.appendChild(kpi);
+  // Meta card
+  const meta = el("div", { class: "card" });
+  meta.appendChild(el("h3", {}, "Organisation & Bilanzgrenzen"));
+  meta.appendChild(el("p", { class: "hint" },
+    "Konsolidierung nach operational control. Berichtseinheit: t CO₂e. " +
+    "Klimagase: CO₂, CH₄, N₂O, F-Gase nach IPCC AR6. Scope-3 selektiv: 3.1 IT, 3.6 Reisen, 3.7 Pendeln + Homeoffice."));
+  const grid = el("div", { class: "form-grid" });
+  grid.appendChild(field("Organisation",
+    input(state.meta.organisation, v => state.meta.organisation = v)));
+  grid.appendChild(field("Berichtsjahr",
+    input(state.meta.jahr, v => state.meta.jahr = num(v), {type:"number"})));
+  grid.appendChild(field("Verantwortlich",
+    input(state.meta.verantwortlich, v => state.meta.verantwortlich = v, {placeholder:"Name / Funktion"})));
+  grid.appendChild(field("Stand der Daten",
+    input(state.meta.stand, v => state.meta.stand = v, {type:"date"})));
+  meta.appendChild(grid);
+  root.appendChild(meta);
+
+  // Status der Erfassung
+  const status = el("div", { class: "card" });
+  status.appendChild(el("h3", {}, "Erfassungsstand"));
+  const checks = [
+    { label: "Mitarbeitende & FTE",      n: state.mitarbeiter.length, total: "Personen", view:"mitarbeiter" },
+    { label: "Scope 1 Heizung",          n: state.s1_heizung.filter(r => num(r.menge)>0).length, total: state.s1_heizung.length, view:"s1_heizung" },
+    { label: "Scope 1 Fuhrpark",         n: state.s1_fuhrpark.length, total: "manuell", view:"s1_fuhrpark" },
+    { label: "Scope 1 Kältemittel",      n: state.s1_kaeltemittel.length, total: "manuell", view:"s1_kaeltemittel" },
+    { label: "Scope 2 Strom je Standort",n: state.s2_strom.filter(r=>num(r.kwh)>0).length, total: state.s2_strom.length, view:"s2_strom" },
+    { label: "Scope 3.6 Reisen",         n: state.s36_reisen.length, total: "manuell", view:"s36_reisen" },
+    { label: "Scope 3.7 Pendeln",        n: state.s37_pendeln.filter(r=>num(r.anteil_ma_pct)>0).length, total: state.s37_pendeln.length, view:"s37_pendeln" },
+    { label: "Scope 3.7 Homeoffice",     n: state.s37_ho.filter(r=>num(r.anzahl_ma)>0).length, total: state.s37_ho.length, view:"s37_ho" },
+    { label: "Scope 3.1 IT & Software",  n: state.s31_it.length, total: "manuell", view:"s31_it" },
+    { label: "Scope 3.2 Capital Goods",  n: state.s32_capital.length, total: "manuell", view:"s32_capital" },
+    { label: "Scope 3.4 Versand",        n: state.s34_versand.length, total: "manuell", view:"s34_upstream" },
+    { label: "Scope 3.4 Material",       n: state.s34_material.length, total: "manuell", view:"s34_upstream" },
+    { label: "Scope 3.5 Abfall",         n: state.s35_waste.length, total: "manuell", view:"s35_waste" },
+  ];
+  const tbl = el("table");
+  const tb = el("tbody");
+  checks.forEach(c => {
+    const row = el("tr");
+    row.appendChild(el("td", {}, c.label));
+    row.appendChild(el("td", { class: "right" }, `${c.n} ${c.total==="manuell"?"Einträge":"/ "+c.total+" Zeilen"}`));
+    const td = el("td", { class: "right" });
+    td.appendChild(el("button", { class: "sm", onclick: () => switchView(c.view) }, "Öffnen →"));
+    row.appendChild(td);
+    tb.appendChild(row);
+  });
+  tbl.appendChild(tb);
+  status.appendChild(tbl);
+  root.appendChild(status);
+
+  // Quick chart
+  const chartCard = el("div", { class: "chart-box" });
+  chartCard.appendChild(el("h4", {}, "Verteilung nach Scope (market-based)"));
+  const cv = el("canvas", { id: "dash_chart" });
+  chartCard.appendChild(cv);
+  root.appendChild(chartCard);
+
+  setTimeout(()=> renderScopeChart("dash_chart", t), 10);
+  return root;
+};
+
+function field(label, child) {
+  return el("div", {}, el("label", { class: "field" }, label), child);
+}
+
+// ---------- STAMMDATEN ----------
+VIEWS.stamm = function() {
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"}, el("h2",{},"Stammdaten – Firmen & Standorte")));
+  // Firmen
+  const c1 = el("div",{class:"card"});
+  c1.appendChild(el("h3",{},"Firmen"));
+  c1.appendChild(el("p",{class:"hint"},
+    "Konsolidierungskreis der ECG-Gruppe. Logo-Quelle: 1) Logo-URL (z.B. SVG), 2) Favicon der Domain als Fallback, 3) Kürzel-Badge. " +
+    "Easy-Cert-Services-Firmen nutzen das offizielle ECG-Gruppenlogo."));
+  c1.appendChild(makeTable(["Logo","Land","Firma","Rechtsform","Hauptstandort","Domain","Logo-URL","Kürzel",""],
+    state.firmen.map((r,i)=>[
+      el("td", {}, firmaLogo(r, { withName: false, size: "lg" })),
+      tdSelect(r.land, LAENDER, v=> r.land=v),
+      tdInput(r.name, v=> r.name=v),
+      tdInput(r.rechtsform, v=> r.rechtsform=v),
+      tdSelect(r.hauptstandort, state.standorte.map(s=>s.name), v=> r.hauptstandort=v),
+      tdInput(r.domain||"", v=> r.domain=v, {placeholder:"z.B. firma.com"}),
+      tdInput(r.logoUrl||"", v=> r.logoUrl=v, {placeholder:"optional: URL zu SVG/PNG"}),
+      tdInput(r.kuerzel||"", v=> r.kuerzel=v),
+      tdAction(()=> { state.firmen.splice(i,1); saveState(); render(); }),
+    ])));
+  c1.appendChild(addBtn("+ Firma", ()=>{ state.firmen.push({land:"Österreich",name:"",rechtsform:"GmbH",hauptstandort:"",domain:"",logoUrl:"",kuerzel:""}); saveState(); render(); }));
+  root.appendChild(c1);
+  // Standorte
+  const c2 = el("div",{class:"card"});
+  c2.appendChild(el("h3",{},"Standorte"));
+  c2.appendChild(makeTable(["Land","Standort","Adresse","Eigentum/Miete",""],
+    state.standorte.map((r,i)=>[
+      tdSelect(r.land, LAENDER, v=> { r.land=v; }),
+      tdInput(r.name, v=> r.name=v),
+      tdInput(r.anschrift, v=> r.anschrift=v),
+      tdSelect(r.typ||"", ["", "Eigentum","Miete","Pacht"], v=> r.typ=v),
+      tdAction(()=> { state.standorte.splice(i,1); saveState(); render(); }),
+    ])));
+  c2.appendChild(addBtn("+ Standort", ()=>{ state.standorte.push({land:"Österreich",name:"Neuer Standort",anschrift:"",typ:""}); saveState(); render(); }));
+  root.appendChild(c2);
+  return root;
+};
+
+// ---------- MITARBEITENDE & FTE ----------
+VIEWS.mitarbeiter = function() {
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},"Mitarbeitende & FTE-Allokation")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},
+    "Pro Person die prozentuale Allokation je Firma erfassen (Summe soll 100% ergeben). "+
+    "Beschäftigungs-% deckt Teilzeit ab. Anwesenheits-Spalten (Büro/HO/Anderer Standort/Reise) liefern Grundlage für Verteilung von Energie, Pendeln und HO-Emissionen je Standort und Firma."));
+
+  const fteHeaders = ["ID","Name (anon.)","Hauptstandort","Besch. %"];
+  state.firmen.forEach(f => fteHeaders.push(f.name.split(" ").slice(0,3).join(" ")));
+  fteHeaders.push("Σ Alloc","Büro/Wo","HO/Wo","Andere/Wo","Reise/Jahr","");
+
+  const rows = state.mitarbeiter.map((r,i) => {
+    const cells = [
+      tdInput(r.id, v => r.id=v),
+      tdInput(r.name, v => r.name=v),
+      tdSelect(r.hauptstandort, state.standorte.map(s=>s.name), v=> r.hauptstandort=v),
+      tdNum(r.beschaeftigung, v=> r.beschaeftigung=num(v)),
+    ];
+    state.firmen.forEach(f => {
+      cells.push(tdNum(r.allokationen?.[f.name] || 0, v => {
+        if (!r.allokationen) r.allokationen = {};
+        const n = num(v);
+        if (n === 0) delete r.allokationen[f.name];
+        else r.allokationen[f.name] = n;
+      }));
+    });
+    const sumAlloc = Object.values(r.allokationen||{}).reduce((a,b)=>a+num(b),0);
+    const sumCell = el("td",{class:"calc"},fmt(sumAlloc,0)+"%");
+    if (Math.abs(sumAlloc - 100) > 0.5) {
+      sumCell.style.background = "#FDE9E9"; sumCell.style.color = "#9A2A2A";
+    } else {
+      sumCell.style.background = "#DFF1E6"; sumCell.style.color = "#1F5A40";
+    }
+    cells.push(sumCell);
+    cells.push(tdNum(r.buerotage||0, v=> r.buerotage=num(v)));
+    cells.push(tdNum(r.hotage||0, v=> r.hotage=num(v)));
+    cells.push(tdNum(r.anderetage||0, v=> r.anderetage=num(v)));
+    cells.push(tdNum(r.reisetage||0, v=> r.reisetage=num(v)));
+    cells.push(tdAction(()=> { state.mitarbeiter.splice(i,1); saveState(); render(); }));
+    return cells;
+  });
+
+  c.appendChild(makeTable(fteHeaders, rows));
+  c.appendChild(addBtn("+ Mitarbeitende/r", ()=> {
+    state.mitarbeiter.push({
+      id: "P"+String(state.mitarbeiter.length+1).padStart(3,"0"),
+      name: "", hauptstandort: state.standorte[0]?.name||"",
+      beschaeftigung: 100, allokationen: {},
+      buerotage: 5, hotage: 0, anderetage: 0, reisetage: 0
+    });
+    saveState(); render();
+  }));
+  root.appendChild(c);
+
+  // FTE-Summen je Firma
+  const summary = el("div",{class:"card"});
+  summary.appendChild(el("h3",{},"FTE-Summen je Firma"));
+  summary.appendChild(el("p",{class:"hint"},"Effektive Vollzeit-Äquivalente: Σ (Beschäftigung × Allokation). Wird als Allokationsschlüssel für standortbasierte Emissionen genutzt (Heizung, Strom, Pendeln, HO, F-Gase, Fernwärme)."));
+  const sums = getFteSummen();
+  const totalFte = Object.values(sums).reduce((a,b)=>a+b,0);
+  const stbl = el("table");
+  stbl.innerHTML = "<thead><tr><th>Firma</th><th>Land</th><th class='right'>FTE</th><th class='right'>Anteil</th></tr></thead>";
+  const stb = el("tbody");
+  state.firmen.forEach(f => {
+    const tr = el("tr");
+    tr.innerHTML = `<td>${f.name}</td><td>${f.land}</td><td class='right num-mono'>${fmt(sums[f.name]||0,2)}</td><td class='right num-mono muted'>${totalFte?fmtPct((sums[f.name]||0)/totalFte*100):"–"}</td>`;
+    stb.appendChild(tr);
+  });
+  const stf = el("tfoot");
+  stf.innerHTML = `<tr><td>Σ FTE</td><td></td><td class='right num-mono'>${fmt(totalFte,2)}</td><td class='right'>100,0 %</td></tr>`;
+  stbl.appendChild(stb); stbl.appendChild(stf);
+  summary.appendChild(stbl);
+  root.appendChild(summary);
+
+  // FTE-Verteilung je Standort
+  const stdCard = el("div",{class:"card"});
+  stdCard.appendChild(el("h3",{},"FTE-Verteilung je Standort × Firma"));
+  const weights = getStandortFirmaWeights();
+  const matrixHeaders = ["Standort","Land"]; state.firmen.forEach(f=>matrixHeaders.push(f.name.split(" ").slice(0,2).join(" "))); matrixHeaders.push("Σ FTE");
+  const mtbl = el("table");
+  const mhead = el("thead"); const mhtr = el("tr"); matrixHeaders.forEach(h => mhtr.appendChild(el("th",{},h))); mhead.appendChild(mhtr); mtbl.appendChild(mhead);
+  const mtb = el("tbody");
+  state.standorte.forEach(s => {
+    const sw = weights[s.name] || {};
+    const stSum = Object.values(sw).reduce((a,b)=>a+b,0);
+    const tr = el("tr");
+    tr.appendChild(el("td",{},s.name));
+    tr.appendChild(el("td",{},s.land));
+    state.firmen.forEach(f => {
+      tr.appendChild(el("td",{class:"right num-mono"+(sw[f.name]?"":" muted")}, sw[f.name]?fmt(sw[f.name],2):"–"));
+    });
+    tr.appendChild(el("td",{class:"right num-mono"},fmt(stSum,2)));
+    mtb.appendChild(tr);
+  });
+  mtbl.appendChild(mtb);
+  stdCard.appendChild(el("div",{class:"table-wrap"},mtbl));
+  root.appendChild(stdCard);
+
+  return root;
+};
+
+// ---------- SCOPE 1 - HEIZUNG ----------
+VIEWS.s1_heizung = function() {
+  const t = calcS1Heizung();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope1"},"Scope 1")," Heizenergie"),
+    kpiInline("Summe", fmtT(t)+" t CO₂e")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Stationäre Verbrennung je Standort und Energieträger. Menge in Original-Einheit (kWh / Liter / kg)."));
+  const rows = state.s1_heizung.map((r,i)=>{
+    const kg = num(r.menge)*num(r.ef);
+    return [
+      tdSelect(r.land, LAENDER, v=> r.land=v),
+      tdSelect(r.standort, state.standorte.map(s=>s.name), v=> r.standort=v),
+      tdSelect(r.traeger, HEIZ_TRAEGER, v=> { r.traeger=v; r.ef=HEIZ_EF[v]; render(); }),
+      tdNum(r.menge, v=> r.menge=num(v)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmtKg(kg)),
+      tdCalc(fmtT(kg)),
+      tdInput(r.anm||"", v=> r.anm=v),
+      tdAction(()=> { state.s1_heizung.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Land","Standort","Energieträger","Menge","EF (kg/Einh.)","kg CO₂e","t CO₂e","Anmerkung",""], rows,
+    ["",`Summe`, "", "", "", fmtKg(t), fmtT(t)+" t", "", ""]));
+  c.appendChild(addBtn("+ Heizung-Eintrag", ()=>{
+    state.s1_heizung.push({land:"Österreich",standort:state.standorte[0]?.name||"",traeger:"Erdgas (kWh)",menge:0,ef:HEIZ_EF["Erdgas (kWh)"],anm:""});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 1 - FUHRPARK ----------
+VIEWS.s1_fuhrpark = function() {
+  const t = calcS1Fuhrpark();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope1"},"Scope 1")," Fuhrpark"),
+    kpiInline("Summe", fmtT(t)+" t CO₂e")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Eigener und geleaster Fuhrpark. Treibstoff = km × Verbrauch/100. EF: Diesel 2,64 / Benzin 2,30 / BEV 0 kg CO₂e/Liter resp. kWh."));
+  const rows = state.s1_fuhrpark.map((r,i)=>{
+    const treibstoff = num(r.km)*num(r.verbrauch)/100;
+    const kg = treibstoff*num(r.ef);
+    return [
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdInput(r.kennzeichen||"", v=> r.kennzeichen=v),
+      tdSelect(r.antrieb||"Diesel", FAHRZ_ANTRIEB, v=> { r.antrieb=v; r.ef=FAHRZ_EF[v]; render(); }),
+      tdNum(r.km, v=> r.km=num(v)),
+      tdNum(r.verbrauch, v=> r.verbrauch=num(v)),
+      tdCalc(fmt(treibstoff,2)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmtKg(kg)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s1_fuhrpark.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Firma","Kennzeichen","Antrieb","km/Jahr","Verbr. /100","Treibstoff","EF","kg CO₂e","t CO₂e",""], rows,
+    ["","","","","","", "Summe", fmtKg(t), fmtT(t)+" t", ""]));
+  c.appendChild(addBtn("+ Fahrzeug", ()=>{
+    state.s1_fuhrpark.push({firma:state.firmen[0]?.name||"",kennzeichen:"",antrieb:"Diesel",km:0,verbrauch:6,ef:2.64});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 1 - KÄLTEMITTEL ----------
+VIEWS.s1_kaeltemittel = function() {
+  const t = calcS1Kaelte();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope1"},"Scope 1")," Kältemittel (F-Gase)"),
+    kpiInline("Summe", fmtT(t)+" t CO₂e")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Flüchtige Emissionen aus Klimaanlagen/Wärmepumpen. Erfasst wird die nachgefüllte Menge (kg) × GWP100."));
+  const rows = state.s1_kaeltemittel.map((r,i)=>{
+    const kg = num(r.nachfuell)*num(r.gwp);
+    return [
+      tdSelect(r.standort||"", state.standorte.map(s=>s.name), v=> r.standort=v),
+      tdInput(r.anlage||"", v=> r.anlage=v),
+      tdSelect(r.typ||"R-410A", KAELT_TYP, v=> { r.typ=v; r.gwp=KAELT_GWP[v]; render(); }),
+      tdNum(r.fuellmenge||0, v=> r.fuellmenge=num(v)),
+      tdNum(r.nachfuell||0, v=> r.nachfuell=num(v)),
+      tdNum(r.gwp, v=> r.gwp=num(v)),
+      tdCalc(fmtKg(kg)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s1_kaeltemittel.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Standort","Anlage","Typ","Füllmenge (kg)","Nachfüllung (kg)","GWP100","kg CO₂e","t CO₂e",""], rows,
+    ["","","","","","Summe", fmtKg(t), fmtT(t)+" t", ""]));
+  c.appendChild(addBtn("+ Kältemittel-Eintrag", ()=>{
+    state.s1_kaeltemittel.push({standort:state.standorte[0]?.name||"",anlage:"",typ:"R-410A",fuellmenge:0,nachfuell:0,gwp:2088});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 2 - STROM ----------
+VIEWS.s2_strom = function() {
+  const tLoc = calcS2StromLoc();
+  const tMkt = calcS2StromMkt();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope2"},"Scope 2")," Strom (Dual Reporting)"),
+    kpiInline("Loc / Mkt", `${fmtT(tLoc)} / ${fmtT(tMkt)} t`)));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("div",{class:"banner"},"Dual Reporting nach GHG Protocol: location-based (Länder-Strommix) und market-based (vertraglich, inkl. Ökostrom-Nachweise). Beide Werte ausweisen, market-based als Hauptkennzahl."));
+  const rows = state.s2_strom.map((r,i)=>{
+    const oeko = Math.min(100, Math.max(0, num(r.oeko_anteil)))/100;
+    const kgLoc = num(r.kwh)*num(r.ef_loc);
+    const kgMkt = num(r.kwh)*(1-oeko)*num(r.ef_mkt);
+    return [
+      tdSelect(r.land, LAENDER, v=> { r.land=v; r.ef_loc = STROM_EF_LAND[v]; r.ef_mkt = STROM_EF_LAND[v]; render(); }),
+      tdSelect(r.standort, state.standorte.map(s=>s.name), v=> r.standort=v),
+      tdNum(r.kwh, v=> r.kwh=num(v)),
+      tdNum(r.oeko_anteil, v=> r.oeko_anteil=num(v)),
+      tdNum(r.ef_loc, v=> r.ef_loc=num(v)),
+      tdNum(r.ef_mkt, v=> r.ef_mkt=num(v)),
+      tdCalc(fmtT(kgLoc)),
+      tdCalc(fmtT(kgMkt)),
+      tdAction(()=> { state.s2_strom.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Land","Standort","kWh/Jahr","Ökostrom %","EF location","EF market","t loc.","t market",""], rows,
+    ["","","","","","Summe", fmtT(tLoc), fmtT(tMkt), ""]));
+  c.appendChild(addBtn("+ Strom-Standort", ()=>{
+    const std = state.standorte[0];
+    state.s2_strom.push({land:std?.land||"Österreich",standort:std?.name||"",kwh:0,oeko_anteil:0,ef_loc:STROM_EF_LAND[std?.land||"Österreich"],ef_mkt:STROM_EF_LAND[std?.land||"Österreich"]});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 2 - FERNWÄRME ----------
+VIEWS.s2_fernwaerme = function() {
+  const t = calcS2Fernwaerme();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope2"},"Scope 2")," Fernwärme/-kälte"),
+    kpiInline("Summe", fmtT(t)+" t")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Eingekaufte Wärme/Kälte je Standort. EF i.d.R. vom Anbieter (Versorgerangabe)."));
+  const rows = state.s2_fernwaerme.map((r,i)=>{
+    const kg = num(r.kwh)*num(r.ef);
+    return [
+      tdSelect(r.land||"Österreich", LAENDER, v=> r.land=v),
+      tdSelect(r.standort||"", state.standorte.map(s=>s.name), v=> r.standort=v),
+      tdNum(r.kwh||0, v=> r.kwh=num(v)),
+      tdNum(r.ef||0, v=> r.ef=num(v)),
+      tdInput(r.quelle||"", v=> r.quelle=v),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s2_fernwaerme.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Land","Standort","kWh","EF","Quelle","t CO₂e",""], rows,
+    ["","","","","Summe", fmtT(t), ""]));
+  c.appendChild(addBtn("+ Fernwärme-Eintrag", ()=>{
+    state.s2_fernwaerme.push({land:"Österreich",standort:state.standorte[0]?.name||"",kwh:0,ef:0.27,quelle:""});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.6 - GESCHÄFTSREISEN ----------
+VIEWS.s36_reisen = function() {
+  recalcRows();
+  const t = calcS36();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.6")," Geschäftsreisen"),
+    kpiInline("Summe", fmtT(t)+" t")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Inkl. Freelancer-Kontrollfahrten. Personen-km = Trips × Distanz (für Hotel: Nächte × 1)."));
+  const reiseOpt = Object.keys(REISE_TYPEN);
+  const rows = state.s36_reisen.map((r,i)=>{
+    const pkm = num(r.trips)*num(r.distanz);
+    const kg = pkm*num(r.ef);
+    return [
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdSelect(r.land||"Österreich", LAENDER, v=> r.land=v),
+      tdInput(r.reisetyp||"", v=> r.reisetyp=v),
+      tdSelect(r.vkm||"Bahn AT/DE", reiseOpt, v=> { r.vkm=v; r.ef=REISE_TYPEN[v]; render(); }),
+      tdNum(r.trips||0, v=> r.trips=num(v)),
+      tdNum(r.distanz||0, v=> r.distanz=num(v)),
+      tdCalc(fmt(pkm,0)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s36_reisen.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Firma","Land","Reisetyp","Verkehrsmittel","Trips","Distanz km","Pkm","EF","t CO₂e",""], rows,
+    ["","","","","","","Summe", "", fmtT(t), ""]));
+  c.appendChild(addBtn("+ Reise", ()=>{
+    state.s36_reisen.push({firma:state.firmen[0]?.name||"",land:"Österreich",reisetyp:"",vkm:"Bahn AT/DE",trips:0,distanz:0,ef:0.030});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.7 - PENDELN ----------
+VIEWS.s37_pendeln = function() {
+  recalcRows();
+  const t = calcS37Pendeln();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.7")," Pendeln"),
+    kpiInline("Summe", fmtT(t)+" t")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Erhebung idealerweise über Survey. Pkm = Anteil MA × Anzahl MA × Distanz × Arbeitstage × Wege/Tag."));
+  // Grouped by standort
+  const byStandort = {};
+  state.s37_pendeln.forEach((r,i)=>{ (byStandort[r.standort] ||= []).push({r,i}); });
+  Object.entries(byStandort).forEach(([std, list]) => {
+    const sub = el("details", { open: true });
+    sub.appendChild(el("summary", {}, std + ` (${list[0].r.land})`));
+    const rows = list.map(({r,i})=>{
+      const pkm = num(r.anteil_ma_pct)/100*num(r.anzahl_ma)*num(r.mittel_km)*num(r.arbeitstage)*num(r.wege_tag);
+      const kg = pkm*num(r.ef);
+      return [
+        el("td",{},r.vkm),
+        tdNum(r.anteil_ma_pct, v=> r.anteil_ma_pct=num(v)),
+        tdNum(r.mittel_km, v=> r.mittel_km=num(v)),
+        tdNum(r.arbeitstage, v=> r.arbeitstage=num(v)),
+        tdNum(r.wege_tag, v=> r.wege_tag=num(v)),
+        tdNum(r.anzahl_ma, v=> r.anzahl_ma=num(v)),
+        tdCalc(fmt(pkm,0)),
+        tdNum(r.ef, v=> r.ef=num(v)),
+        tdCalc(fmtT(kg)),
+      ];
+    });
+    sub.appendChild(makeTable(["Verkehrsmittel","Anteil MA %","Mittl. km/Weg","Arbeitstage","Wege/Tag","Anzahl MA","Pkm","EF","t CO₂e"], rows));
+    c.appendChild(sub);
+  });
+  c.appendChild(el("div", { class: "banner" }, "Summe Pendeln: " + fmtT(t) + " t CO₂e"));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.7 - HOMEOFFICE ----------
+VIEWS.s37_ho = function() {
+  recalcRows();
+  const t = calcS37HO();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.7")," Homeoffice"),
+    kpiInline("Summe", fmtT(t)+" t")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Methode EcoAct/GHG Protocol: HO-Tage gesamt × Tagesfaktor (Heizung+Strom, länderspezifisch)."));
+  const rows = state.s37_ho.map((r,i)=>{
+    const hoTage = num(r.anzahl_ma)*num(r.ho_tage_woche)*num(r.arbeitswochen);
+    const kg = hoTage*num(r.ef);
+    return [
+      tdSelect(r.land, LAENDER, v=> { r.land=v; r.ef=HO_EF_LAND[v]; render(); }),
+      tdSelect(r.standort, state.standorte.map(s=>s.name), v=> r.standort=v),
+      tdNum(r.anzahl_ma, v=> r.anzahl_ma=num(v)),
+      tdNum(r.ho_tage_woche, v=> r.ho_tage_woche=num(v)),
+      tdNum(r.arbeitswochen, v=> r.arbeitswochen=num(v)),
+      tdCalc(fmt(hoTage,0)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmtT(kg)),
+    ];
+  });
+  c.appendChild(makeTable(["Land","Standort","Anzahl MA mit HO","Ø HO-Tage/Wo","Arbeitswo","HO-Tage gesamt","EF (kg/Tag)","t CO₂e"], rows,
+    ["","","","","","Summe","", fmtT(t)]));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.1 - IT & SOFTWARE ----------
+VIEWS.s31_it = function() {
+  const t = calcS31IT();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.1")," Eingekaufte IT & Software"),
+    kpiInline("Summe", fmtT(t)+" t")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Activity-based (kWh aus Rechenzentrum) wo möglich, sonst spend-based (EUR × 0,18 kg/EUR DEFRA)."));
+  const rows = state.s31_it.map((r,i)=>{
+    const kg = num(r.menge)*num(r.ef);
+    return [
+      tdInput(r.kategorie||"", v=> r.kategorie=v),
+      tdInput(r.anbieter||"", v=> r.anbieter=v),
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdSelect(r.methode||"spend-based", ["activity-based","spend-based"], v=> { r.methode=v; r.ef = v==="spend-based"?0.18:0.139; render(); }),
+      tdNum(r.menge, v=> r.menge=num(v)),
+      tdSelect(r.einheit||"EUR", ["kWh","EUR"], v=> r.einheit=v),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdInput(r.quelle||"", v=> r.quelle=v),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s31_it.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Kategorie","Anbieter","Firma","Methode","Menge","Einheit","EF","Quelle","t CO₂e",""], rows,
+    ["","","","","","","","Summe", fmtT(t), ""]));
+  c.appendChild(addBtn("+ IT/Software-Eintrag", ()=>{
+    state.s31_it.push({kategorie:"SaaS",anbieter:"",firma:state.firmen[0]?.name||"",methode:"spend-based",menge:0,einheit:"EUR",ef:0.18,quelle:"DEFRA spend-based"});
+    saveState(); render();
+  }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.2 - CAPITAL GOODS ----------
+VIEWS.s32_capital = function() {
+  const t = calcS32Capital();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.2")," Capital Goods (IT-Hardware)"),
+    kpiInline("Summe", fmtT(t)+" t CO₂e")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Cradle-to-Gate-Footprint von Neuanschaffungen im Jahr 2025. Methode GHG-Protocol-konform: voller Footprint im Anschaffungsjahr. EF stammt aus IT Eco-Score / DEFRA."));
+  const geraeteTyps = Object.keys(CAPITAL_TYPEN);
+  const rows = state.s32_capital.map((r,i)=>{
+    const kg = num(r.anzahl)*num(r.ef);
+    return [
+      tdSelect(r.typ||"Laptop 15\" Standard", geraeteTyps, v=> { r.typ=v; r.ef=CAPITAL_TYPEN[v]; render(); }),
+      tdInput(r.modell||"", v=> r.modell=v),
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdNum(r.anzahl||0, v=> r.anzahl=num(v)),
+      tdNum(r.bestand||0, v=> r.bestand=num(v)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdInput(r.quelle||"DEFRA / IT Eco-Score", v=> r.quelle=v),
+      tdCalc(fmtKg(kg)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s32_capital.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Typ","Modell","Firma","Anzahl 2025","Bestand","EF (kg/Stk)","Quelle","kg CO₂e","t CO₂e",""], rows,
+    ["","","","","","Summe","",fmtKg(t),fmtT(t)+" t",""]));
+  c.appendChild(addBtn("+ Hardware-Eintrag", ()=>{
+    state.s32_capital.push({typ:"Laptop 15\" Standard",modell:"",firma:state.firmen[0]?.name||"",anzahl:0,bestand:0,ef:350,quelle:"DEFRA / IT Eco-Score"});
+    saveState(); render();
+  }));
+  c.appendChild(el("div",{class:"banner warn"},
+    "Methodische Hinweise: Lebensdauer-Annahme Laptop 4 Jahre, Monitor/Drucker 6 Jahre. Refurbished-Geräte: 30–50% des Cradle-to-Gate-Wertes. Smartphones/Tablets nur erfassen wenn überwiegend dienstlich genutzt."));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- SCOPE 3.4 - UPSTREAM TRANSPORTATION ----------
+VIEWS.s34_upstream = function() {
+  const tv = calcS34Versand();
+  const tm = calcS34Material();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.4")," Upstream Transportation"),
+    kpiInline("Versand / Material", `${fmtT(tv)} / ${fmtT(tm)} t`)));
+
+  // A) Probenversand
+  const c1 = el("div",{class:"card"});
+  c1.appendChild(el("h3",{},"A) Probenversand an Labore"));
+  c1.appendChild(el("p",{class:"hint"},"tkm = Anzahl × (Gewicht/1000) × Distanz · kg CO₂e = tkm × EF. Kurier (Straße EU) 0,15 · Luftfracht 0,80 · Post 0,12 kg CO₂e/tkm."));
+  const versandTyps = Object.keys(VERSAND_TYPEN);
+  const rowsV = state.s34_versand.map((r,i)=>{
+    const tkm = num(r.anzahl)*(num(r.gewicht)/1000)*num(r.distanz);
+    const kg = tkm*num(r.ef);
+    return [
+      tdSelect(r.typ||"Kurier Straße (EU)", versandTyps, v=> { r.typ=v; r.ef=VERSAND_TYPEN[v]; render(); }),
+      tdInput(r.strecke||"EU", v=> r.strecke=v),
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdNum(r.anzahl||0, v=> r.anzahl=num(v)),
+      tdNum(r.gewicht||0, v=> r.gewicht=num(v)),
+      tdNum(r.distanz||0, v=> r.distanz=num(v)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmt(tkm,2)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s34_versand.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c1.appendChild(makeTable(["Versandart","Strecke","Firma","Anzahl","Ø Gewicht (kg)","Ø Distanz (km)","EF (kg/tkm)","tkm","t CO₂e",""], rowsV,
+    ["","","","","","","Summe","", fmtT(tv)+" t", ""]));
+  c1.appendChild(addBtn("+ Versand-Eintrag", ()=>{
+    state.s34_versand.push({typ:"Kurier Straße (EU)",strecke:"EU",firma:state.firmen[0]?.name||"",anzahl:0,gewicht:1.0,distanz:300,ef:0.15});
+    saveState(); render();
+  }));
+  root.appendChild(c1);
+
+  // B) Material
+  const c2 = el("div",{class:"card"});
+  c2.appendChild(el("h3",{},"B) Audit-Material & Verbrauchsstoffe"));
+  c2.appendChild(el("p",{class:"hint"},"Probenahmesäcke, Schutzbekleidung, Sicherheitsschuhe, Etiketten etc. kg CO₂e = Menge × Gewicht/Einheit × EF."));
+  const matTyps = Object.keys(MATERIAL_TYPEN);
+  const rowsM = state.s34_material.map((r,i)=>{
+    const kg = num(r.menge)*num(r.gewicht)*num(r.ef);
+    return [
+      tdSelect(r.typ||"Polyethylen-Sack (PE)", matTyps, v=> { r.typ=v; r.ef=MATERIAL_TYPEN[v]; render(); }),
+      tdInput(r.lieferant||"", v=> r.lieferant=v),
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdNum(r.menge||0, v=> r.menge=num(v)),
+      tdInput(r.einheit||"Stück", v=> r.einheit=v),
+      tdNum(r.gewicht||0, v=> r.gewicht=num(v)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s34_material.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c2.appendChild(makeTable(["Material","Lieferant","Firma","Menge","Einheit","Gewicht/Einh. (kg)","EF (kg/kg)","t CO₂e",""], rowsM,
+    ["","","","","","","Summe", fmtT(tm)+" t", ""]));
+  c2.appendChild(addBtn("+ Material-Eintrag", ()=>{
+    state.s34_material.push({typ:"Polyethylen-Sack (PE)",lieferant:"",firma:state.firmen[0]?.name||"",menge:0,einheit:"Stück",gewicht:0.03,ef:2.5});
+    saveState(); render();
+  }));
+  root.appendChild(c2);
+  return root;
+};
+
+// ---------- SCOPE 3.5 - WASTE ----------
+VIEWS.s35_waste = function() {
+  const t = calcS35Waste();
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},el("span",{class:"badge scope3"},"Scope 3.5")," Abfall (Waste in Operations)"),
+    kpiInline("Summe", fmtT(t)+" t CO₂e")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"WEEE (Elektroschrott), Papier-Recycling, Kunststoff. Methode: Anzahl × Ø Gewicht × End-of-Life-EF."));
+  const wasteTyps = Object.keys(WASTE_TYPEN);
+  const rows = state.s35_waste.map((r,i)=>{
+    const ges = num(r.anzahl)*num(r.gewicht);
+    const kg = ges*num(r.ef);
+    return [
+      tdSelect(r.typ||"WEEE Elektroschrott", wasteTyps, v=> { r.typ=v; r.ef=WASTE_TYPEN[v]; render(); }),
+      tdInput(r.bezeichnung||"", v=> r.bezeichnung=v),
+      tdSelect(r.firma||"", state.firmen.map(f=>f.name), v=> r.firma=v),
+      tdNum(r.anzahl||0, v=> r.anzahl=num(v)),
+      tdNum(r.gewicht||0, v=> r.gewicht=num(v)),
+      tdCalc(fmt(ges,2)),
+      tdNum(r.ef, v=> r.ef=num(v)),
+      tdInput(r.quelle||"DEFRA WEEE 2024", v=> r.quelle=v),
+      tdCalc(fmtT(kg)),
+      tdAction(()=> { state.s35_waste.splice(i,1); saveState(); render(); }),
+    ];
+  });
+  c.appendChild(makeTable(["Typ","Bezeichnung","Firma","Anzahl","Ø Gewicht (kg)","Gesamt (kg)","EF (kg/kg)","Quelle","t CO₂e",""], rows,
+    ["","","","","","Summe","","", fmtT(t)+" t", ""]));
+  c.appendChild(addBtn("+ Abfall-Eintrag", ()=>{
+    state.s35_waste.push({typ:"WEEE Elektroschrott",bezeichnung:"",firma:state.firmen[0]?.name||"",anzahl:0,gewicht:1.5,ef:0.65,quelle:"DEFRA WEEE 2024"});
+    saveState(); render();
+  }));
+  c.appendChild(el("div",{class:"banner warn"},"Default-EF 0,65 kg CO₂e/kg WEEE entspricht EU-Recycling-Mix. Refurbished-Wiederverwendung: konservativ nicht anrechnen, oder bei Dokumentation als Negativposten."));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- EMISSIONSFAKTOREN ----------
+VIEWS.ef = function() {
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},"Emissionsfaktoren – Bibliothek"),
+    el("div",{class:"actions"},
+      el("button",{class:"sm",onclick: ()=>{ state.ef = structuredClone(DEFAULT_EF); saveState(); render(); }},"Zurücksetzen"))));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Referenzwerte für die Berechnungen. Werte vor Verwendung gegen aktuelle Veröffentlichungen prüfen (UBA, BAFU, DEFRA, AIB, IPCC). Änderungen wirken sich auf neue Eingaben aus – bereits eingetragene EFs in den Datentabs werden nicht überschrieben."));
+  const rows = state.ef.map((r,i)=>[
+    tdInput(r.kat, v=> r.kat=v),
+    tdInput(r.aktivitaet, v=> r.aktivitaet=v),
+    tdNum(r.wert, v=> r.wert=num(v)),
+    tdInput(r.einheit, v=> r.einheit=v),
+    tdInput(r.quelle, v=> r.quelle=v),
+    tdInput(r.jahr, v=> r.jahr=num(v)),
+    tdInput(r.hinweis, v=> r.hinweis=v),
+    tdAction(()=> { state.ef.splice(i,1); saveState(); render(); }),
+  ]);
+  c.appendChild(makeTable(["Kategorie","Aktivität","Wert","Einheit","Quelle","Jahr","Hinweis",""], rows));
+  c.appendChild(addBtn("+ Faktor", ()=>{ state.ef.push({kat:"",aktivitaet:"",wert:0,einheit:"",quelle:"",jahr:2024,hinweis:""}); saveState(); render(); }));
+  root.appendChild(c);
+  return root;
+};
+
+// ---------- ERGEBNISSE ----------
+VIEWS.ergebnis = function() {
+  const t = calcTotals();
+  const root = el("div");
+  root.appendChild(makePrintHeader("Ergebnisse Klimabilanz"));
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},"Ergebnisse – Klimabilanz " + state.meta.jahr),
+    el("div",{class:"actions"},
+      el("button",{onclick:()=>window.print()},"🖨 PDF / Drucken"),
+      el("button",{class:"primary",onclick:exportJson},"⤓ JSON Export"))));
+
+  // KPI Cards
+  const s3total = t.s31+t.s32+t.s34+t.s35+t.s36+t.s37p+t.s37h;
+  const k = el("div",{class:"kpi-grid"});
+  k.appendChild(makeKpi("Gesamt market-based", `${fmtT(t.total)} <small>t CO₂e</small>`, true));
+  k.appendChild(makeKpi("Scope 1", `${fmtT(t.s1)} <small>t · ${fmtPct(t.total?t.s1/t.total*100:0)}</small>`));
+  k.appendChild(makeKpi("Scope 2 market", `${fmtT(t.s2mkt)} <small>t · ${fmtPct(t.total?t.s2mkt/t.total*100:0)}</small>`));
+  k.appendChild(makeKpi("Scope 3", `${fmtT(s3total)} <small>t · ${fmtPct(t.total?s3total/t.total*100:0)}</small>`));
+  k.appendChild(makeKpi("Scope 2 location (Kontrolle)", `${fmtT(t.s2loc)} <small>t</small>`));
+  k.appendChild(makeKpi("Scope 1+2 Anteil", fmtPct(t.total?(t.s1+t.s2mkt)/t.total*100:0)));
+  root.appendChild(k);
+
+  // Charts
+  const cg = el("div", { class: "chart-grid" });
+  const c1 = el("div", { class: "chart-box" }, el("h4", {}, "Verteilung nach Scope"), el("canvas", { id: "chart_donut" }));
+  const c2 = el("div", { class: "chart-box" }, el("h4", {}, "Top-Kategorien (t CO₂e)"), el("canvas", { id: "chart_bar" }));
+  cg.appendChild(c1); cg.appendChild(c2);
+  root.appendChild(cg);
+
+  // Detail-Tabelle
+  const det = el("div",{class:"card"});
+  det.appendChild(el("h3",{},"Bilanz nach Scope / Kategorie"));
+  const rows = [
+    ["Scope 1.1 Heizung",                                  t.s1_heiz,  "Heizenergie aller Standorte"],
+    ["Scope 1.2 Fuhrpark",                                 t.s1_fuhr,  "Firmenfahrzeuge (Diesel / Benzin / BEV)"],
+    ["Scope 1.3 Kältemittel",                              t.s1_kaelte,"F-Gas-Nachfüllung (GWP100)"],
+    ["Scope 2 Strom location-based",                       calcS2StromLoc(), "Pflichtangabe Dual Reporting"],
+    ["Scope 2 Strom market-based",                         calcS2StromMkt(), "Hauptkennzahl (inkl. Ökostrom-Anteil)"],
+    ["Scope 2 Fernwärme",                                  calcS2Fernwaerme(), ""],
+    ["Scope 3.1 IT & Software",                            t.s31, "Activity- + spend-based"],
+    ["Scope 3.2 Capital Goods (Hardware)",                 t.s32, "Cradle-to-Gate Neuanschaffungen"],
+    ["Scope 3.4 Upstream – Probenversand",                 t.s34v, "Kurier / Post (tkm-basiert)"],
+    ["Scope 3.4 Upstream – Audit-Material",                t.s34m, "PE-Säcke, Schutzbekleidung etc."],
+    ["Scope 3.5 Abfall (WEEE etc.)",                       t.s35, "End-of-Life-EF"],
+    ["Scope 3.6 Geschäftsreisen",                          t.s36, "Bahn, Flug, PKW, Hotel, inkl. Freelancer"],
+    ["Scope 3.7 Pendeln",                                  t.s37p, "Survey-basiert"],
+    ["Scope 3.7 Homeoffice",                               t.s37h, "Pauschalfaktor je Land"],
+  ];
+  const tbl = el("table");
+  const th = el("thead"); th.innerHTML = "<tr><th>Scope / Kategorie</th><th class='right'>t CO₂e</th><th class='right'>Anteil</th><th>Anmerkung</th></tr>";
+  const tb = el("tbody");
+  rows.forEach(([lbl, kg, anm])=>{
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, lbl));
+    tr.appendChild(el("td", {class:"right num-mono"}, fmtT(kg)));
+    tr.appendChild(el("td", {class:"right num-mono muted"}, t.total ? fmtPct(kg/t.total*100) : "–"));
+    tr.appendChild(el("td", {class:"muted"}, anm));
+    tb.appendChild(tr);
+  });
+  const tf = el("tfoot");
+  tf.innerHTML = `<tr><td>TOTAL (market-based)</td><td class='right num-mono'>${fmtT(t.total)}</td><td class='right'>100,0 %</td><td>Scope 2 location nicht zusätzlich addieren</td></tr>`;
+  tbl.appendChild(th); tbl.appendChild(tb); tbl.appendChild(tf);
+  det.appendChild(tbl);
+  root.appendChild(det);
+
+  // Bilanz je Standort
+  const stcard = el("div",{class:"card"});
+  stcard.appendChild(el("h3",{},"Bilanz je Standort"));
+  const stTbl = el("table");
+  stTbl.innerHTML = "<thead><tr><th>Standort</th><th>Land</th><th class='right'>Heizung</th><th class='right'>Strom market</th><th class='right'>Pendeln</th><th class='right'>Homeoffice</th><th class='right'>Summe (t)</th></tr></thead>";
+  const stTb = el("tbody");
+  state.standorte.forEach(s=>{
+    const heiz = state.s1_heizung.filter(r=>r.standort===s.name).reduce((sum,r)=>sum+num(r.menge)*num(r.ef),0);
+    const strom = state.s2_strom.filter(r=>r.standort===s.name).reduce((sum,r)=>{
+      const oeko = Math.min(100,Math.max(0,num(r.oeko_anteil)))/100;
+      return sum + num(r.kwh)*(1-oeko)*num(r.ef_mkt);
+    },0);
+    const pend = state.s37_pendeln.filter(r=>r.standort===s.name).reduce((sum,r)=>sum + num(r.anteil_ma_pct)/100*num(r.anzahl_ma)*num(r.mittel_km)*num(r.arbeitstage)*num(r.wege_tag)*num(r.ef),0);
+    const ho = state.s37_ho.filter(r=>r.standort===s.name).reduce((sum,r)=>sum + num(r.anzahl_ma)*num(r.ho_tage_woche)*num(r.arbeitswochen)*num(r.ef),0);
+    const sum = heiz+strom+pend+ho;
+    const tr = el("tr");
+    tr.innerHTML = `<td>${s.name}</td><td>${s.land}</td><td class='right num-mono'>${fmtT(heiz)}</td><td class='right num-mono'>${fmtT(strom)}</td><td class='right num-mono'>${fmtT(pend)}</td><td class='right num-mono'>${fmtT(ho)}</td><td class='right num-mono'><b>${fmtT(sum)}</b></td>`;
+    stTb.appendChild(tr);
+  });
+  stTbl.appendChild(stTb);
+  stcard.appendChild(stTbl);
+  root.appendChild(stcard);
+
+  // KPIs Block
+  const kp = el("div", { class: "card" });
+  kp.appendChild(el("h3",{},"Kennzahlen"));
+  const totalMA = state.s37_pendeln.reduce((sum,r,i,arr)=>{
+    // sum unique MA per standort - approximate
+    return sum;
+  },0);
+  const uniqueMaStandorte = {};
+  state.s37_pendeln.forEach(r => { if (!uniqueMaStandorte[r.standort] || num(r.anzahl_ma) > uniqueMaStandorte[r.standort]) uniqueMaStandorte[r.standort] = num(r.anzahl_ma); });
+  const totalMa = Object.values(uniqueMaStandorte).reduce((a,b)=>a+b,0);
+  const kpiGrid = el("div", { class: "kpi-grid" });
+  kpiGrid.appendChild(makeKpi("t CO₂e / MA", `${totalMa>0?fmt(t.total/1000/totalMa,2):"–"} <small>t/MA</small>`));
+  kpiGrid.appendChild(makeKpi("Anzahl Standorte", state.standorte.length));
+  kpiGrid.appendChild(makeKpi("Anzahl Firmen", state.firmen.length));
+  kpiGrid.appendChild(makeKpi("MA gesamt (Pendeln-Erfassung)", totalMa || "–"));
+  kp.appendChild(kpiGrid);
+  root.appendChild(kp);
+
+  setTimeout(()=> {
+    renderScopeChart("chart_donut", t);
+    renderBarChart("chart_bar", t);
+  }, 10);
+  return root;
+};
+
+// ---------- BILANZ JE FIRMA ----------
+VIEWS.firma_bilanz = function() {
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"},
+    el("h2",{},"Bilanz je Firma"),
+    el("div",{class:"actions"},
+      el("button",{onclick:()=>window.print()},"🖨 Drucken"))));
+
+  root.appendChild(el("div",{class:"banner"},
+    "Allokationslogik: Direkt zugeordnet werden Fuhrpark, Geschäftsreisen und IT/Software (über Firma-Feld). " +
+    "Indirekt allokiert über die FTE-Matrix pro Standort werden Heizung, Strom, Fernwärme, Kältemittel, Pendeln und Homeoffice. " +
+    "Pflege der Allokation im Tab 'Mitarbeitende'."));
+
+  const data = calcEmissionsByFirma();
+
+  // KPI-Karten: Top 3 Firmen (alle Kategorien außer s2_strom_loc)
+  const totals = Object.fromEntries(state.firmen.map(f => {
+    const d = data[f.name] || {};
+    const sum = num(d.s1_heiz)+num(d.s1_fuhr)+num(d.s1_kaelte)+num(d.s2_strom_mkt)+num(d.s2_fernw)
+              +num(d.s31)+num(d.s32)+num(d.s34v)+num(d.s34m)+num(d.s35)+num(d.s36)+num(d.s37p)+num(d.s37h);
+    return [f.name, sum];
+  }));
+  const sorted = state.firmen.slice().sort((a,b)=> (totals[b.name]||0)-(totals[a.name]||0));
+  const grandTotal = Object.values(totals).reduce((a,b)=>a+b,0);
+  const unzugeordnet = data["_unzugeordnet"];
+  const unzSum = unzugeordnet ? Object.values(unzugeordnet).reduce((a,b)=>a+(typeof b==="number"?b:0),0) - num(unzugeordnet.s2_strom_loc) : 0;
+
+  const kpi = el("div", { class: "kpi-grid" });
+  kpi.appendChild(makeKpi("Gesamt market-based", `${fmtT(grandTotal+unzSum)} <small>t CO₂e</small>`, true));
+  kpi.appendChild(makeKpi("Firmen erfasst", `${state.firmen.length} <small>Stk</small>`));
+  if (sorted[0]) kpi.appendChild(makeFirmaKpi("Top 1 Emittent", sorted[0], totals[sorted[0].name]));
+  if (sorted[1]) kpi.appendChild(makeFirmaKpi("Top 2 Emittent", sorted[1], totals[sorted[1].name]));
+  if (unzSum > 0.0001) kpi.appendChild(makeKpi("Nicht zugeordnet", `${fmtT(unzSum)} <small>t · FTE-Matrix prüfen</small>`));
+  root.appendChild(kpi);
+
+  root.insertBefore(makePrintHeader("Bilanz je Firma"), root.firstChild);
+
+  // Chart: stacked bars per Firma
+  const cb = el("div",{class:"chart-box"});
+  cb.appendChild(el("h4",{},"Emissionen je Firma nach Scope (t CO₂e, market-based)"));
+  cb.appendChild(el("canvas",{id:"chart_firma"}));
+  root.appendChild(cb);
+
+  // Detail-Tabelle
+  const card = el("div",{class:"card"});
+  card.appendChild(el("h3",{},"Aufgliederung je Firma (t CO₂e)"));
+  const tbl = el("table");
+  tbl.innerHTML = "<thead><tr><th>Firma</th><th>Land</th><th class='right'>FTE</th>"
+    + "<th class='right'>S1 Heiz.</th><th class='right'>S1 Fuhr.</th><th class='right'>S1 F-Gas</th>"
+    + "<th class='right'>S2 Strom</th><th class='right'>S2 FW</th>"
+    + "<th class='right'>S3.1 IT</th><th class='right'>S3.2 Capital</th>"
+    + "<th class='right'>S3.4 Versand</th><th class='right'>S3.4 Material</th>"
+    + "<th class='right'>S3.5 Abfall</th><th class='right'>S3.6 Reisen</th>"
+    + "<th class='right'>S3.7 Pendeln</th><th class='right'>S3.7 HO</th>"
+    + "<th class='right'>Σ (t)</th><th class='right'>t/FTE</th></tr></thead>";
+  const tb = el("tbody");
+  const cats = ["s1_heiz","s1_fuhr","s1_kaelte","s2_strom_mkt","s2_fernw","s31","s32","s34v","s34m","s35","s36","s37p","s37h"];
+  const catTotals = Object.fromEntries(cats.map(c=>[c,0]));
+  const fteSums = getFteSummen();
+  let totalFirmaSum = 0;
+  let totalFte = 0;
+  state.firmen.forEach(f => {
+    const d = data[f.name] || {};
+    const sum = cats.reduce((a,c)=>a+num(d[c]), 0);
+    totalFirmaSum += sum;
+    cats.forEach(c => catTotals[c] += num(d[c]));
+    const fte = fteSums[f.name] || 0;
+    totalFte += fte;
+    const tIntensitaet = fte > 0 ? (sum/1000/fte) : null;
+    const tr = el("tr");
+    // Firma-Cell mit Logo
+    const firmaTd = el("td", {});
+    firmaTd.appendChild(firmaLogo(f, { size: "lg" }));
+    tr.appendChild(firmaTd);
+    tr.insertAdjacentHTML("beforeend",
+      `<td>${f.land}</td>` +
+      `<td class='right num-mono muted'>${fmt(fte,2)}</td>` +
+      cats.map(c => `<td class='right num-mono${num(d[c])>0?"":" muted"}'>${num(d[c])>0?fmtT(d[c]):"–"}</td>`).join("") +
+      `<td class='right num-mono'><b>${fmtT(sum)}</b></td>` +
+      `<td class='right num-mono muted'>${tIntensitaet!==null?fmt(tIntensitaet,2):"–"}</td>`);
+    tb.appendChild(tr);
+  });
+  // Unzugeordnet-Zeile
+  if (data["_unzugeordnet"]) {
+    const u = data["_unzugeordnet"];
+    const uSum = cats.reduce((a,c)=>a+num(u[c]),0);
+    if (uSum > 0.0001) {
+      const tr = el("tr");
+      tr.style.background = "#FFF6E0";
+      tr.innerHTML = `<td><i>Nicht zugeordnet</i></td><td>–</td><td class='right muted'>–</td>` +
+        cats.map(c => `<td class='right num-mono${num(u[c])>0?"":" muted"}'>${num(u[c])>0?fmtT(u[c]):"–"}</td>`).join("") +
+        `<td class='right num-mono'><b>${fmtT(uSum)}</b></td><td class='right muted'>–</td>`;
+      tb.appendChild(tr);
+      totalFirmaSum += uSum;
+    }
+  }
+  const tf = el("tfoot");
+  tf.innerHTML = `<tr><td>Σ Gesamt</td><td></td><td class='right num-mono'>${fmt(totalFte,2)}</td>` +
+    cats.map(c => `<td class='right num-mono'>${fmtT(catTotals[c])}</td>`).join("") +
+    `<td class='right num-mono'><b>${fmtT(totalFirmaSum)}</b></td>` +
+    `<td class='right num-mono'>${totalFte>0?fmt(totalFirmaSum/1000/totalFte,2):"–"}</td></tr>`;
+  tbl.appendChild(tb); tbl.appendChild(tf);
+  card.appendChild(el("div",{class:"table-wrap"},tbl));
+  root.appendChild(card);
+
+  // Zweites Chart: Donut Top-Firmen
+  const cb2 = el("div",{class:"chart-box"});
+  cb2.appendChild(el("h4",{},"Anteil je Firma"));
+  cb2.appendChild(el("canvas",{id:"chart_firma_donut"}));
+  root.appendChild(cb2);
+
+  setTimeout(()=> {
+    renderFirmaStackedChart("chart_firma", data);
+    renderFirmaDonutChart("chart_firma_donut", totals);
+  }, 10);
+  return root;
+};
+
+function renderFirmaStackedChart(id, data) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id); if (!ctx) return;
+  const labels = state.firmen.map(f => f.name);
+  const datasets = [
+    { l:"S1 Heizung",     k:"s1_heiz",     c:"#005A24" },
+    { l:"S1 Fuhrpark",    k:"s1_fuhr",     c:"#01A747" },
+    { l:"S1 F-Gase",      k:"s1_kaelte",   c:"#6BC487" },
+    { l:"S2 Strom",       k:"s2_strom_mkt",c:"#C99A3B" },
+    { l:"S2 FW",          k:"s2_fernw",    c:"#E0BD6D" },
+    { l:"S3.1 IT",        k:"s31",         c:"#3F7BC0" },
+    { l:"S3.2 Capital",   k:"s32",         c:"#2660A5" },
+    { l:"S3.4 Versand",   k:"s34v",        c:"#1F9BAB" },
+    { l:"S3.4 Material",  k:"s34m",        c:"#7BC3CB" },
+    { l:"S3.5 Abfall",    k:"s35",         c:"#5A6770" },
+    { l:"S3.6 Reisen",    k:"s36",         c:"#9B5DE5" },
+    { l:"S3.7 Pendeln",   k:"s37p",        c:"#B83333" },
+    { l:"S3.7 HO",        k:"s37h",        c:"#8B6F47" },
+  ];
+  chartInstances[id] = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: datasets.map(d => ({
+        label: d.l,
+        data: labels.map(l => num(data[l]?.[d.k])/1000),
+        backgroundColor: d.c,
+      }))
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.x,3)} t` } } },
+      scales: {
+        x: { stacked: true, title: { display: true, text: "t CO₂e" } },
+        y: { stacked: true }
+      }
+    }
+  });
+}
+function renderFirmaDonutChart(id, totals) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id); if (!ctx) return;
+  const labels = Object.keys(totals);
+  const data = Object.values(totals).map(v => v/1000);
+  const totalT = data.reduce((a,b)=>a+b,0);
+  chartInstances[id] = new Chart(ctx, {
+    type: "doughnut",
+    data: { labels: labels, datasets: [{ data: data, backgroundColor: labels.map((_,i)=>COLORS[i%COLORS.length]), borderColor: "#fff", borderWidth: 2 }] },
+    options: {
+      plugins: {
+        legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.label}: ${fmt(c.parsed,3)} t (${totalT?fmtPct(c.parsed/totalT*100):"–"})` } }
+      },
+      cutout: "55%"
+    }
+  });
+}
+
+// ---------- REDUKTIONSMASSNAHMEN ----------
+VIEWS.massnahmen = function() {
+  const root = el("div");
+  root.appendChild(el("div",{class:"topbar"}, el("h2",{},"Reduktionsmaßnahmen")));
+  const c = el("div",{class:"card"});
+  c.appendChild(el("p",{class:"hint"},"Score = Reduktionspotenzial (hoch=3 / mittel=2 / niedrig=1) + Kosten (niedrig=2 / mittel=1 / hoch=0) + Zeit (kurz=2 / mittel=1 / lang=0). Quick Wins: Score 6-7."));
+  const PO = ["niedrig","mittel","hoch"];
+  const KO = ["niedrig","mittel","hoch"];
+  const ZE = ["kurz","mittel","lang"];
+  const ST = ["offen","in Umsetzung","erledigt","verworfen"];
+  const PMAP = {"niedrig":1,"mittel":2,"hoch":3}, KMAP = {"niedrig":2,"mittel":1,"hoch":0}, ZMAP = {"kurz":2,"mittel":1,"lang":0};
+  // sort by score desc
+  state.massnahmen.forEach(r => { r._score = (PMAP[r.potential]||0)+(KMAP[r.kosten]||0)+(ZMAP[r.zeit]||0); });
+  const sorted = state.massnahmen.map((r,i)=>({r,i})).sort((a,b)=> b.r._score - a.r._score);
+  const rows = sorted.map(({r,i})=>[
+    tdInput(r.scope, v=> r.scope=v),
+    tdInput(r.hebel, v=> r.hebel=v),
+    tdInput(r.massnahme, v=> r.massnahme=v),
+    tdSelect(r.potential||"mittel", PO, v=> r.potential=v),
+    tdSelect(r.kosten||"mittel", KO, v=> r.kosten=v),
+    tdSelect(r.zeit||"mittel", ZE, v=> r.zeit=v),
+    tdCalc(String(r._score)),
+    tdInput(r.verant||"", v=> r.verant=v),
+    tdInput(r.zieljahr||"", v=> r.zieljahr=v),
+    tdSelect(r.status||"offen", ST, v=> r.status=v),
+    tdAction(()=> { state.massnahmen.splice(i,1); saveState(); render(); }),
+  ]);
+  c.appendChild(makeTable(["Scope","Hebel","Maßnahme","Potential","Kosten","Zeit","Score","Verantw.","Zieljahr","Status",""], rows));
+  c.appendChild(addBtn("+ Maßnahme", ()=>{ state.massnahmen.push({scope:"Scope 3",hebel:"",massnahme:"",potential:"mittel",kosten:"mittel",zeit:"mittel",verant:"",zieljahr:"",status:"offen"}); saveState(); render(); }));
+  root.appendChild(c);
+  return root;
+};
+
+// =========================================================================
+// TABLE HELPERS
+// =========================================================================
+function tdInput(v, cb, opts) {
+  const td = el("td"); td.appendChild(input(v, cb, opts)); return td;
+}
+function tdNum(v, cb) {
+  const td = el("td", { class: "num" }); td.appendChild(input(v, cb, { type: "number", step: "any" })); return td;
+}
+function tdSelect(v, opts, cb) {
+  const td = el("td"); td.appendChild(select(v, opts, cb)); return td;
+}
+function tdCalc(s) { return el("td", { class: "calc" }, s); }
+function tdAction(onClick) {
+  const td = el("td", { class: "actions" }); td.appendChild(delBtn(onClick)); return td;
+}
+function makeTable(headers, rows, footer) {
+  const wrap = el("div", { class: "table-wrap" });
+  const t = el("table");
+  const thead = el("thead");
+  const trh = el("tr");
+  headers.forEach(h => trh.appendChild(el("th", {}, h)));
+  thead.appendChild(trh);
+  t.appendChild(thead);
+  const tb = el("tbody");
+  rows.forEach(cells => {
+    const tr = el("tr");
+    cells.forEach(c => tr.appendChild(c instanceof HTMLElement ? c : el("td", {}, String(c||""))));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  if (footer) {
+    const tf = el("tfoot");
+    const trf = el("tr");
+    footer.forEach(c => trf.appendChild(el("td", {}, String(c||""))));
+    tf.appendChild(trf);
+    t.appendChild(tf);
+  }
+  wrap.appendChild(t);
+  return wrap;
+}
+function addBtn(label, onClick) {
+  return el("div", { class: "add-row" },
+    el("button", { class: "primary sm", onclick: onClick }, label));
+}
+function kpiInline(label, value) {
+  return el("div", { class: "kpi", style: "padding:8px 14px;min-width:160px" },
+    el("div", { class: "label" }, label),
+    el("div", { class: "value", style: "font-size:18px", html: value }));
+}
+
+// =========================================================================
+// CHARTS
+// =========================================================================
+const COLORS = ["#01A747", "#C99A3B", "#3F7BC0", "#9B5DE5", "#B83333", "#1F9BAB", "#5A6770", "#8B6F47", "#6BC487", "#D9B061"];
+let chartInstances = {};
+function renderScopeChart(id, t) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id); if (!ctx) return;
+  const segs = [
+    { l: "Scope 1",        v: t.s1,    c: "#01A747" },
+    { l: "Scope 2 market", v: t.s2mkt, c: "#C99A3B" },
+    { l: "S3.1 IT",        v: t.s31,   c: "#3F7BC0" },
+    { l: "S3.2 Capital",   v: t.s32,   c: "#2660A5" },
+    { l: "S3.4 Versand+Material", v: t.s34, c: "#1F9BAB" },
+    { l: "S3.5 Abfall",    v: t.s35,   c: "#5A6770" },
+    { l: "S3.6 Reisen",    v: t.s36,   c: "#9B5DE5" },
+    { l: "S3.7 Pendeln",   v: t.s37p,  c: "#B83333" },
+    { l: "S3.7 HO",        v: t.s37h,  c: "#8B6F47" },
+  ].filter(s => s.v > 0);
+  chartInstances[id] = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: segs.map(s=>s.l),
+      datasets: [{
+        data: segs.map(s=>s.v/1000),
+        backgroundColor: segs.map(s=>s.c),
+        borderWidth: 2,
+        borderColor: "#fff"
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.label}: ${fmt(c.parsed,3)} t (${t.total?fmtPct(c.parsed/(t.total/1000)*100):"–"})` } }
+      },
+      cutout: "62%"
+    }
+  });
+}
+function renderBarChart(id, t) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id); if (!ctx) return;
+  const data = [
+    { l: "S1 Heizung",        v: t.s1_heiz/1000 },
+    { l: "S1 Fuhrpark",       v: t.s1_fuhr/1000 },
+    { l: "S1 F-Gase",         v: t.s1_kaelte/1000 },
+    { l: "S2 Strom mkt",      v: calcS2StromMkt()/1000 },
+    { l: "S2 Fernw.",         v: calcS2Fernwaerme()/1000 },
+    { l: "S3.1 IT",           v: t.s31/1000 },
+    { l: "S3.2 Capital",      v: t.s32/1000 },
+    { l: "S3.4 Versand",      v: t.s34v/1000 },
+    { l: "S3.4 Material",     v: t.s34m/1000 },
+    { l: "S3.5 Abfall",       v: t.s35/1000 },
+    { l: "S3.6 Reisen",       v: t.s36/1000 },
+    { l: "S3.7 Pendeln",      v: t.s37p/1000 },
+    { l: "S3.7 HO",           v: t.s37h/1000 },
+  ].sort((a,b)=> b.v - a.v);
+  chartInstances[id] = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: data.map(d=>d.l),
+      datasets: [{
+        label: "t CO₂e",
+        data: data.map(d=>Math.max(0,d.v)),
+        backgroundColor: "#01A747",
+        borderColor: "#007D34",
+        borderWidth: 1
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.parsed.x,3)} t CO₂e` } } },
+      scales: { x: { beginAtZero: true, title: { display: true, text: "t CO₂e" } } }
+    }
+  });
+}
+
+// =========================================================================
+// EXPORT / IMPORT
+// =========================================================================
+function exportJson() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `ECG_Klimabilanz_${state.meta.jahr}_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function importJson() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "application/json";
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const obj = JSON.parse(r.result);
+        if (!obj.meta || !obj.s1_heizung) throw new Error("Ungültige Datei-Struktur");
+        state = obj; saveState(); render();
+        alert("Daten erfolgreich importiert.");
+      } catch (e) { alert("Import-Fehler: " + e.message); }
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function resetAll() {
+  if (!confirm("Wirklich alle Daten löschen und Standardwerte wiederherstellen?")) return;
+  state = emptyState(); saveState(); render();
+}
+
+// =========================================================================
+// ROUTING + TOPBAR
+// =========================================================================
+let currentView = "dashboard";
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll("aside nav a").forEach(a => a.classList.toggle("active", a.dataset.view === v));
+  render();
+}
+function render() {
+  const main = document.getElementById("main");
+  main.innerHTML = "";
+  // Persistent KPI bar at top
+  const wrap = el("div");
+  const kbar = el("div", { class: "kpi-grid", id: "kpiBar" });
+  wrap.appendChild(kbar);
+
+  // Topbar actions row
+  const topActions = el("div", { class: "topbar", style: "margin-bottom:14px" },
+    el("div", {}, el("span", { class: "muted" }, state.meta.organisation), " · ", el("span",{},"Berichtsjahr " + state.meta.jahr)),
+    el("div", { class: "actions" },
+      el("button", { class: "sm", onclick: importJson }, "⤒ Import JSON"),
+      el("button", { class: "sm", onclick: exportJson }, "⤓ Export JSON"),
+      el("button", { class: "sm danger", onclick: resetAll }, "↺ Zurücksetzen"),
+    )
+  );
+  wrap.appendChild(topActions);
+
+  const view = VIEWS[currentView] ? VIEWS[currentView]() : el("div", {}, "Unbekannte Ansicht");
+  wrap.appendChild(view);
+  main.appendChild(wrap);
+  refreshKpiBar();
+}
+
+document.querySelectorAll("aside nav a").forEach(a => {
+  a.addEventListener("click", e => { e.preventDefault(); switchView(a.dataset.view); });
+});
+
+// =========================================================================
+// INIT
+// =========================================================================
+switchView("dashboard");
+
+// Auto-save (debounced through saveState calls in input handlers)
+window.addEventListener("beforeunload", saveState);
+</script>
+</body>
+</html>
